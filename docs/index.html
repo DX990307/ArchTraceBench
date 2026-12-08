@@ -226,15 +226,20 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 10px 28px; justify-content: 
 
 <section id="why">
   <div class="wrap">
-    <div class="eyebrow">Why this matters beyond architecture</div>
+    <div class="eyebrow">Why this matters</div>
     <div class="intro">
-      <h2>Finding causes in data that nobody can read whole</h2>
-      <p>Data centers write logs, services write request traces, and instruments write measurements. In each case the useful question is causal: what, if changed, would change the outcome? An AI system that helps with science or engineering must answer this from the data, not from what is commonly believed.</p>
+      <h2>A trace is too large for a person to screen</h2>
+      <p>A cycle-level simulator can record every request that every hardware component handles. The answer to "why is this run slow?" is in that record. But the record of even a very short run is far more than a person can read.</p>
+    </div>
+    <div class="tiles">
+      <div class="tile"><div class="big">19 million</div><p>records in the full trace of one run: 2.3 GB for 67 microseconds of simulated time</p></div>
+      <div class="tile"><div class="big">290,000</div><p>records in a single trace window of 2000 nanoseconds</p></div>
+      <div class="tile"><div class="big">13 to 15</div><p>reruns of the simulation to test every limit of one task by hand</p></div>
     </div>
     <div class="three">
-      <div><span class="n">Problem</span><h3>The true cause is rarely known</h3><p>After an outage, the root cause is a judgment that an engineer writes down. A benchmark built from such reports inherits the judgment.</p></div>
-      <div><span class="n">Usual workaround</span><h3>Plant the cause</h3><p>Many benchmarks inject one fault and ask the agent to find it. In a real system nobody planted the cause.</p></div>
-      <div><span class="n">Our setting</span><h3>Measure the cause</h3><p>A simulator can rerun the same workload with one parameter changed and everything else fixed. A counterfactual is then a measurement.</p></div>
+      <div><span class="n">Today</span><h3>People screen by guessing</h3><p>With a trace viewer, a person can follow a few components at a time and must already suspect where to look. So the researcher guesses a cause, changes one parameter and reruns. A wrong guess costs a rerun. A missed cause costs a design that optimizes the wrong component.</p></div>
+      <div><span class="n">The same problem elsewhere</span><h3>More data than anyone reads</h3><p>Data centers write logs, services write request traces, and instruments write measurements. An AI system that helps with science or engineering must find causes in such data, not repeat what is commonly believed.</p></div>
+      <div><span class="n">Why a simulator</span><h3>Here the cause can be measured</h3><p>In most fields the true cause is a judgment that someone writes down, or a fault that a benchmark's authors planted. A simulator can rerun the same workload with one parameter changed, so a counterfactual is a measurement.</p></div>
     </div>
   </div>
 </section>
