@@ -26,6 +26,10 @@ format does not depend on the simulator, and more simulators are planned.
 - The scoring scripts
 - The simulator changes needed to reproduce the traces and the key
 
+## Contributors
+
+- Daoxuan Xu
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
