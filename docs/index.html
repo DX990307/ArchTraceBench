@@ -445,7 +445,7 @@ svg.chain .sm { font-size: 11px; fill: var(--signal); }
   var svg = document.getElementById('toy-svg'); if (!svg) return;
   var NS = 'http://www.w3.org/2000/svg';
   var ST = [ { n: 'Compute units', r: 14 }, { n: 'L1 TLB', r: 10 }, { n: 'L2 TLB', r: 8 }, { n: 'Page table walkers', r: 3 } ];
-  var X = [40, 290, 540, 790], CAP = 9, IDEAL = 60, pickId = -1;
+  var X = [40, 290, 540, 790], CAP = 9, IDEAL = 60, SLOW = 0.3, pickId = -1;   // SLOW: the animation runs at 0.3 of the model's speed
   function el(n, a, txt) { var e = document.createElementNS(NS, n); for (var k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; svg.appendChild(e); return e; }
   var box = [], brace, braceT, cz, czT;
   ST.forEach(function (s, k) {
@@ -489,7 +489,7 @@ svg.chain .sm { font-size: 11px; fill: var(--signal); }
     // Stage k takes the request at the front of its room and hands it to the next room.
     // It can only do so when the next room has space, so a slow stage fills every room before it.
     for (var k = 3; k >= 0; k--) {
-      credit[k] += rate(k) * dt;
+      credit[k] += rate(k) * dt * SLOW;
       while (credit[k] >= 1) {
         if (!count(k) || (k < 3 && count(k + 1) >= CAP)) { credit[k] = 1; break; }
         credit[k] -= 1;
@@ -497,7 +497,7 @@ svg.chain .sm { font-size: 11px; fill: var(--signal); }
       }
     }
     while (count(0) < CAP) mk(0, 0);                // the compute units always have more work
-    var a = Math.min(1, dt * 14), L = limit();
+    var a = Math.min(1, dt * 5), L = limit();
     rooms.forEach(function (r, k) { r.forEach(function (t, i) { if (!t) return; var p = slot(k, i); put(t, p[0], p[1], 1, a, k === L ? 'sv' : 'rq'); }); });
     gone = gone.filter(function (t) {                      // a finished request leaves to the right and fades
       put(t, X[3] + 195, 80, 0, a, 'rq'); if (t.o < 0.06) { svg.removeChild(t.e); return false; } return true;
