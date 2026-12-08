@@ -148,6 +148,14 @@ th { font-family: var(--mono); font-size: 0.74rem; font-weight: 500; letter-spac
 td.num, th.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
 tr.us td { background: var(--panel); font-weight: 600; border-top: 2px solid var(--ink); }
 tr.us td:first-child { box-shadow: inset 3px 0 0 var(--signal); }
+.three.diff > div { border-top: 3px solid var(--signal); }
+table.cmp { min-width: 940px; }
+table.cmp td:last-child, table.cmp th:last-child { border-left: 1px solid var(--rule); color: var(--muted); font-size: 0.88rem; min-width: 230px; }
+table.cmp tr.us td:last-child { color: var(--ink); }
+a.ref { font-family: var(--mono); font-size: 0.74rem; text-decoration: none; }
+.refs { margin: 22px 0 0; padding-left: 1.6em; font-size: 0.86rem; color: var(--muted); display: grid; gap: 5px; max-width: 86ch; }
+.refs li::marker { font-family: var(--mono); }
+.refs li:target { color: var(--ink); background: var(--panel); }
 .road { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 .road div { border-top: 2px solid var(--rule); padding-top: 12px; display: grid; gap: 4px; }
 .road div.now { border-top-color: var(--signal); }
@@ -257,20 +265,36 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 10px 28px; justify-content: 
     <div class="eyebrow">Other benchmarks</div>
     <div class="intro">
       <h2>What the model gets, what it returns, and where the key comes from</h2>
+      <p>Earlier benchmarks test what a model knows about architecture, whether generated hardware code works, or whether an agent can finish an engineering task. ArchTraceBench tests a different skill: finding the cause of slow performance in the data of one run.</p>
     </div>
-    <div class="scroll"><table>
-      <thead><tr><th>Benchmark</th><th>Model gets</th><th>Model returns</th><th>Key comes from</th><th>Agent</th><th class="num">Tasks</th></tr></thead>
+    <div class="three diff">
+      <div><span class="n">Difference 1</span><h3>The input is data from a run</h3><p>The agent must query simulator traces with tools. A question-answering benchmark gives the model text, so it can answer from what it remembers.</p></div>
+      <div><span class="n">Difference 2</span><h3>The key is measured performance</h3><p>Each answer is checked against reruns of the simulator. A testbench checks whether a design is correct. It does not say why a design is slow.</p></div>
+      <div><span class="n">Difference 3</span><h3>Nobody planted the cause</h3><p>The systems are the published configurations of research simulators. We find the cause by measuring every counterfactual, not by injecting one fault.</p></div>
+    </div>
+    <div class="scroll" style="margin-top:22px"><table class="cmp">
+      <thead><tr><th>Benchmark</th><th>Model gets</th><th>Model returns</th><th>Key comes from</th><th>Agent</th><th class="num">Tasks</th><th>How ArchTraceBench differs</th></tr></thead>
       <tbody>
-        <tr><td>QuArch</td><td>question text</td><td>choice or free text</td><td>models and exams, checked by experts</td><td>no</td><td class="num">2,671</td></tr>
-        <tr><td>VerilogEval</td><td>specification</td><td>Verilog code</td><td>testbench (function)</td><td>no</td><td class="num">156</td></tr>
-        <tr><td>ChipBench</td><td>specification, code, waveform</td><td>code</td><td>testbench (function)</td><td>no</td><td class="num">265</td></tr>
-        <tr><td>SWE-bench</td><td>repository, issue</td><td>code patch</td><td>unit tests (function)</td><td>yes</td><td class="num">2,294</td></tr>
-        <tr><td>MLE-bench</td><td>competition, data</td><td>submission</td><td>leaderboard score</td><td>yes</td><td class="num">75</td></tr>
-        <tr><td>ArchEval</td><td>design task, simulators</td><td>hardware design</td><td>simulated performance</td><td>yes</td><td class="num">20</td></tr>
-        <tr><td>TraceBench</td><td>time series of small physical systems</td><td>changed parameter</td><td>planted by the authors</td><td>yes</td><td class="num">15</td></tr>
-        <tr class="us"><td>ArchTraceBench</td><td>configuration, simulator traces</td><td>ranked components</td><td>relax-one simulations (measured performance)</td><td>yes</td><td class="num">in progress</td></tr>
+        <tr><td>QuArch <a class="ref" href="#ref-1">[1]</a></td><td>question text</td><td>choice or free text</td><td>models and exams, checked by experts</td><td>no</td><td class="num">2,671</td><td>QuArch tests knowledge. No data from a run is given, and people check the key.</td></tr>
+        <tr><td>VerilogEval <a class="ref" href="#ref-2">[2]</a></td><td>specification</td><td>Verilog code</td><td>testbench (function)</td><td>no</td><td class="num">156</td><td>The check is functional correctness of code, not the cause of slow performance.</td></tr>
+        <tr><td>ChipBench <a class="ref" href="#ref-3">[3]</a></td><td>specification, code, waveform</td><td>code</td><td>testbench (function)</td><td>no</td><td class="num">265</td><td>Same kind of check as VerilogEval. Its debugging cases use bugs that the authors injected.</td></tr>
+        <tr><td>SWE-bench <a class="ref" href="#ref-4">[4]</a></td><td>repository, issue</td><td>code patch</td><td>unit tests (function)</td><td>yes</td><td class="num">2,294</td><td>An executable check, but for software function. We follow the idea for hardware performance.</td></tr>
+        <tr><td>MLE-bench <a class="ref" href="#ref-5">[5]</a></td><td>competition, data</td><td>submission</td><td>leaderboard score</td><td>yes</td><td class="num">75</td><td>The agent builds a model. It does not diagnose a system.</td></tr>
+        <tr><td>ArchEval <a class="ref" href="#ref-6">[6]</a></td><td>design task, simulators</td><td>hardware design</td><td>simulated performance</td><td>yes</td><td class="num">20</td><td>The closest in domain. ArchEval scores a new design. We score the diagnosis of a given run from its traces.</td></tr>
+        <tr><td>TraceBench <a class="ref" href="#ref-7">[7]</a></td><td>time series of small physical systems</td><td>changed parameter</td><td>planted by the authors</td><td>yes</td><td class="num">15</td><td>The closest in spirit. Its systems are three small physical models, and the cause is planted.</td></tr>
+        <tr class="us"><td>ArchTraceBench</td><td>configuration, simulator traces</td><td>ranked components</td><td>relax-one simulations (measured performance)</td><td>yes</td><td class="num">in progress</td><td>Data in, measured key, published systems, no planted cause.</td></tr>
       </tbody>
     </table></div>
+    <ol class="refs">
+      <li id="ref-1">S. Prakash et al. <em>QuArch: A Benchmark for Evaluating LLM Reasoning in Computer Architecture.</em> 2025. <a href="https://arxiv.org/abs/2510.22087">arXiv:2510.22087</a></li>
+      <li id="ref-2">M. Liu, N. Pinckney, B. Khailany, H. Ren. <em>VerilogEval: Evaluating Large Language Models for Verilog Code Generation.</em> ICCAD 2023. <a href="https://arxiv.org/abs/2309.07544">arXiv:2309.07544</a></li>
+      <li id="ref-3">Z. Yu et al. <em>ChipBench: A Next-Step Benchmark for Evaluating LLM Performance in AI-Aided Chip Design.</em> 2026. <a href="https://arxiv.org/abs/2601.21448">arXiv:2601.21448</a></li>
+      <li id="ref-4">C. E. Jimenez et al. <em>SWE-bench: Can Language Models Resolve Real-World GitHub Issues?</em> ICLR 2024. <a href="https://arxiv.org/abs/2310.06770">arXiv:2310.06770</a></li>
+      <li id="ref-5">J. S. Chan et al. <em>MLE-bench: Evaluating Machine Learning Agents on Machine Learning Engineering.</em> 2024. <a href="https://arxiv.org/abs/2410.07095">arXiv:2410.07095</a></li>
+      <li id="ref-6">C. Wang et al. <em>ArchEval v0.5: Measuring AI Agents as Computer Architects.</em> 2026. <a href="https://arxiv.org/abs/2607.03601">arXiv:2607.03601</a></li>
+      <li id="ref-7">T. Bendinelli, A. Dox, C. Holz. <em>TraceBench: Controlled Evaluation of LLM Agents for Time-Series Root-Cause Attribution.</em> 2026. <a href="https://arxiv.org/abs/2608.27182">arXiv:2608.27182</a></li>
+    </ol>
+    <p class="note">Task counts and descriptions are taken from the cited papers.</p>
   </div>
 </section>
 
