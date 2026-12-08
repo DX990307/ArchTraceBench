@@ -228,19 +228,20 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 10px 28px; justify-content: 
   <div class="wrap">
     <div class="eyebrow">Why this matters</div>
     <div class="intro">
-      <h2>A trace is too large for a person to screen</h2>
-      <p>A cycle-level simulator can record every request that every hardware component handles. The answer to "why is this run slow?" is in that record. But the record of even a very short run is far more than a person can read.</p>
+      <h2>The system is complex and the trace is large. A person cannot screen it.</h2>
+      <p>A computer is many components that wait for each other. A cycle-level simulator can record every request that every component handles, so the answer to "why is this run slow?" is in that record. But the record of even a very short run is far more than a person can read.</p>
     </div>
     <div class="tiles">
+      <div class="tile"><div class="big">1,100</div><p>hardware components in one simulated four-GPU system, connected through 3,660 ports</p></div>
       <div class="tile"><div class="big">19 million</div><p>records in the full trace of one run: 2.3 GB for 67 microseconds of simulated time</p></div>
       <div class="tile"><div class="big">290,000</div><p>records in a single trace window of 2000 nanoseconds</p></div>
-      <div class="tile"><div class="big">13 to 15</div><p>reruns of the simulation to test every limit of one task by hand</p></div>
     </div>
     <div class="three">
-      <div><span class="n">Today</span><h3>People screen by guessing</h3><p>With a trace viewer, a person can follow a few components at a time and must already suspect where to look. So the researcher guesses a cause, changes one parameter and reruns. A wrong guess costs a rerun. A missed cause costs a design that optimizes the wrong component.</p></div>
-      <div><span class="n">The same problem elsewhere</span><h3>More data than anyone reads</h3><p>Data centers write logs, services write request traces, and instruments write measurements. An AI system that helps with science or engineering must find causes in such data, not repeat what is commonly believed.</p></div>
+      <div><span class="n">The system</span><h3>Where requests wait is not where the cause is</h3><p>A request that is slow in one component is often waiting for another one. The place where requests queue up is a symptom. The cause can be several components away, and making the busy-looking component faster can even make the run longer.</p></div>
+      <div><span class="n">Today</span><h3>People screen by guessing</h3><p>With a trace viewer, a person can follow a few components at a time and must already suspect where to look. So the researcher guesses a cause, changes one parameter and reruns. Testing every limit of one task this way takes 13 to 15 reruns.</p></div>
       <div><span class="n">Why a simulator</span><h3>Here the cause can be measured</h3><p>In most fields the true cause is a judgment that someone writes down, or a fault that a benchmark's authors planted. A simulator can rerun the same workload with one parameter changed, so a counterfactual is a measurement.</p></div>
     </div>
+    <p class="note">The same problem appears wherever a system records more than a person can read: data center logs, request traces, instrument data. An AI system that helps with science or engineering must find causes in such data, not repeat what is commonly believed.</p>
   </div>
 </section>
 
