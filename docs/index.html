@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArchTraceBench</title>
+<meta name="description" content="ArchTraceBench: a benchmark that asks whether an LLM agent can find the performance bottleneck of a simulated computer system by reading simulator traces.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a lab instrument. Left-aligned condensed headlines, monospace for every measured value,
+   one ruled baseline grid of hairlines, and a single signal colour (vermilion) reserved for "measured". */
+:root {
+  --paper: #f4f6f8;
+  --panel: #ffffff;
+  --ink: #10202f;
+  --muted: #55677a;
+  --rule: #d3dae2;
+  --blue: #0b5fa5;        /* structure, links, "with traces" */
+  --signal: #c8442b;      /* the measured answer */
+  --amber: #b97a00;       /* "no trace" series, minor level */
+  --s-with: #0072b2;
+  --s-without: #e69f00;
+  --good: #1b7f5a;
+  --display: "IBM Plex Sans Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #0e161e; --panel: #16212c; --ink: #e6edf3; --muted: #9aaaba; --rule: #2b3947;
+    --blue: #6db3ee; --signal: #ff7a5c; --amber: #f0b440; --s-with: #56b4e9; --s-without: #f0b440; --good: #5fd0a3;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #0e161e; --panel: #16212c; --ink: #e6edf3; --muted: #9aaaba; --rule: #2b3947;
+  --blue: #6db3ee; --signal: #ff7a5c; --amber: #f0b440; --s-with: #56b4e9; --s-without: #f0b440; --good: #5fd0a3;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--body); font-size: 17px; line-height: 1.55; }
+a { color: var(--blue); text-underline-offset: 3px; }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; line-height: 1.08; }
+h1 { font-size: clamp(2.5rem, 6.2vw, 4.4rem); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: clamp(1.7rem, 3.4vw, 2.4rem); font-weight: 600; }
+h3 { font-size: 1.2rem; font-weight: 600; }
+p { margin: 0; max-width: 65ch; }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.eyebrow { font-family: var(--mono); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+/* ---------- top bar ---------- */
+.bar { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; padding: 18px 0; border-bottom: 1px solid var(--rule); }
+.brand { font-family: var(--display); font-weight: 700; font-size: 1.15rem; letter-spacing: 0.01em; }
+.brand span { color: var(--signal); }
+.nav { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 0.95rem; }
+.nav a { color: var(--ink); text-decoration: none; }
+.nav a:hover { color: var(--blue); text-decoration: underline; }
+
+/* ---------- hero ---------- */
+.hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 48px; padding: 56px 0 64px; align-items: start; }
+.hero .lede { font-size: 1.16rem; color: var(--ink); margin-top: 20px; }
+.status { display: inline-flex; gap: 8px; align-items: center; font-family: var(--mono); font-size: 0.8rem; border: 1px solid var(--rule); background: var(--panel); padding: 4px 10px; border-radius: 3px; margin-bottom: 22px; }
+.status i { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); display: inline-block; }
+.cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+.btn { font-family: var(--body); font-weight: 600; font-size: 0.98rem; padding: 10px 16px; border-radius: 3px; text-decoration: none; border: 1px solid var(--ink); color: var(--paper); background: var(--ink); }
+.btn.ghost { background: transparent; color: var(--muted); border-color: var(--rule); cursor: default; }
+.windows { margin-top: 36px; }
+.windows .track { position: relative; height: 34px; border-bottom: 1px solid var(--ink); }
+.windows .track b { position: absolute; bottom: 0; width: 2.2%; height: 22px; background: var(--blue); border-radius: 1px 1px 0 0; }
+.windows .cap { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 0.74rem; color: var(--muted); margin-top: 6px; }
+
+/* ---------- relax widget ---------- */
+.rig { background: var(--panel); border: 1px solid var(--rule); border-top: 3px solid var(--signal); border-radius: 4px; padding: 22px; }
+.rig h3 { margin-bottom: 4px; }
+.rig .sub { font-size: 0.92rem; color: var(--muted); }
+.knobs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 18px 0; }
+.knob { font-family: var(--body); font-size: 0.93rem; text-align: left; padding: 9px 11px; background: var(--paper); color: var(--ink); border: 1px solid var(--rule); border-radius: 3px; cursor: pointer; }
+.knob small { display: block; font-family: var(--mono); font-size: 0.7rem; color: var(--muted); }
+.knob:hover { border-color: var(--blue); }
+.knob[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 3px 0 0 var(--signal); background: var(--panel); }
+.meter { display: grid; gap: 10px; }
+.meter .row { display: grid; grid-template-columns: 86px minmax(0, 1fr) 62px; gap: 10px; align-items: center; font-size: 0.85rem; }
+.meter .lane { height: 18px; background: var(--paper); border: 1px solid var(--rule); border-radius: 2px; position: relative; overflow: hidden; }
+.meter .fill { position: absolute; inset: 0 auto 0 0; background: var(--muted); border-radius: 1px; transition: width 0.55s cubic-bezier(.2,.7,.2,1), background-color 0.3s; }
+.meter .fill.after { background: var(--signal); }
+.meter .val { font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
+.verdict { margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--rule); display: grid; gap: 6px; min-height: 104px; }
+.verdict .num { font-family: var(--mono); font-size: 1.9rem; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.pill { display: inline-block; font-family: var(--mono); font-size: 0.72rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; color: #fff; background: var(--muted); vertical-align: middle; margin-left: 8px; }
+.pill.b { background: var(--signal); } .pill.m { background: var(--amber); } .pill.l { background: var(--blue); }
+:root[data-theme="dark"] .pill, .pill { color: #fff; }
+.verdict p { font-size: 0.92rem; color: var(--muted); }
+.rig .foot { font-size: 0.8rem; color: var(--muted); margin-top: 12px; }
+
+/* ---------- sections ---------- */
+section { padding: 60px 0; border-top: 1px solid var(--rule); }
+section > .wrap > .eyebrow { margin-bottom: 10px; }
+.intro { display: grid; gap: 14px; margin-bottom: 34px; }
+.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; border: 1px solid var(--rule); background: var(--panel); border-radius: 4px; }
+.three > div { padding: 22px; border-right: 1px solid var(--rule); display: grid; gap: 8px; align-content: start; }
+.three > div:last-child { border-right: 0; }
+.three p { font-size: 0.97rem; color: var(--muted); }
+.n { font-family: var(--mono); font-size: 0.78rem; color: var(--signal); }
+
+.flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; counter-reset: step; }
+.step { background: var(--panel); border: 1px solid var(--rule); border-radius: 4px; padding: 18px; display: grid; gap: 10px; align-content: start; position: relative; }
+.step::before { counter-increment: step; content: "0" counter(step); font-family: var(--mono); font-size: 0.78rem; color: var(--signal); }
+.step p, .step li { font-size: 0.93rem; color: var(--muted); }
+.step ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 5px; }
+.step li { padding-left: 14px; position: relative; }
+.step li::before { content: ""; position: absolute; left: 0; top: 0.62em; width: 6px; height: 1px; background: var(--ink); }
+.ans { font-family: var(--mono); font-size: 0.8rem; display: grid; gap: 4px; }
+.ans div { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--rule); padding-bottom: 4px; }
+.ans small { display: block; color: var(--muted); font-size: 0.72rem; padding-left: 1.2em; }
+.keyline { margin-top: 18px; padding: 16px 18px; border: 1px dashed var(--rule); border-radius: 4px; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-size: 0.94rem; }
+.keyline .arrow { color: var(--muted); font-family: var(--mono); }
+.keyline strong { font-family: var(--display); font-size: 1.02rem; }
+
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 30px; }
+.tile { border-left: 3px solid var(--ink); padding: 4px 0 4px 14px; }
+.tile .big { font-family: var(--mono); font-size: 2.2rem; font-weight: 600; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.tile p { font-size: 0.92rem; color: var(--muted); }
+.charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+figure { margin: 0; background: var(--panel); border: 1px solid var(--rule); border-radius: 4px; padding: 18px; position: relative; }
+figure h3 { margin-bottom: 2px; }
+figcaption { font-size: 0.88rem; color: var(--muted); margin-top: 10px; }
+.legend { display: flex; gap: 16px; font-size: 0.82rem; color: var(--muted); margin: 8px 0 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+svg { display: block; width: 100%; height: auto; }
+svg text { font-family: var(--mono); fill: var(--muted); font-size: 11px; }
+svg .lab { fill: var(--ink); font-size: 11px; }
+svg .xl { fill: var(--ink); font-family: var(--body); font-size: 12.5px; }
+svg rect.bar { cursor: default; }
+svg rect.bar:hover, svg rect.bar:focus { opacity: 0.8; outline: none; }
+.tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--paper); font-family: var(--mono); font-size: 0.76rem; padding: 5px 8px; border-radius: 3px; opacity: 0; transition: opacity 0.12s; white-space: nowrap; z-index: 2; }
+.note { font-size: 0.86rem; color: var(--muted); margin-top: 16px; }
+details { margin-top: 14px; font-size: 0.9rem; }
+summary { cursor: pointer; color: var(--blue); }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 0.92rem; min-width: 640px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-family: var(--mono); font-size: 0.74rem; font-weight: 500; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+td.num, th.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+tr.us td { background: var(--panel); font-weight: 600; border-top: 2px solid var(--ink); }
+tr.us td:first-child { box-shadow: inset 3px 0 0 var(--signal); }
+.road { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.road div { border-top: 2px solid var(--rule); padding-top: 12px; display: grid; gap: 4px; }
+.road div.now { border-top-color: var(--signal); }
+.road p { font-size: 0.9rem; color: var(--muted); }
+footer { border-top: 1px solid var(--rule); padding: 28px 0 48px; font-size: 0.88rem; color: var(--muted); }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 10px 28px; justify-content: space-between; }
+
+@media (max-width: 860px) {
+  .hero { grid-template-columns: minmax(0, 1fr); gap: 32px; padding: 36px 0 44px; }
+  .three, .flow, .road { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .three > div { border-right: 0; border-bottom: 1px solid var(--rule); }
+  .charts { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 520px) {
+  body { font-size: 16px; }
+  .wrap { padding: 0 16px; }
+  .three, .flow, .road, .tiles, .knobs { grid-template-columns: minmax(0, 1fr); }
+  section { padding: 44px 0; }
+}
+@media (prefers-reduced-motion: reduce) { .meter .fill, .tip { transition: none; } }
+</style>
+</head>
+<body>
+
+<header class="wrap">
+  <div class="bar">
+    <div class="brand">ArchTrace<span>Bench</span></div>
+    <nav class="nav" aria-label="Sections">
+      <a href="#why">Why</a><a href="#task">Task</a><a href="#compare">Other benchmarks</a><a href="#roadmap">Roadmap</a>
+    </nav>
+  </div>
+
+  <div class="hero">
+    <div>
+      <div class="status"><i></i>v0.1 · work in progress</div>
+      <h1>Can an AI agent find what makes a simulated computer slow?</h1>
+      <p class="lede">ArchTraceBench gives an LLM agent the traces of a computer architecture simulator and asks which hardware component limits the run. The answer is not written by a person. It is measured: we change the component in the simulator and see whether the run gets faster.</p>
+      <div class="cta">
+        <a class="btn" href="https://github.com/DX990307/ArchTraceBench">GitHub repository</a>
+        <span class="btn ghost" aria-disabled="true">Paper: coming soon</span>
+      </div>
+      <div class="windows" aria-label="Eight trace windows spread evenly over one run">
+        <div class="track" id="track"></div>
+        <div class="cap"><span>start of the workload</span><span>8 trace windows · 2000 ns each</span><span>end</span></div>
+      </div>
+    </div>
+
+    <div class="rig">
+      <div class="eyebrow">How the answer is measured</div>
+      <h3>Relax one limit, rerun, compare</h3>
+      <p class="sub">For every task, the simulation is rerun once for each hardware limit, with that limit made ideal.</p>
+      <div class="meter" style="margin-top:18px">
+        <div class="row"><span>As given</span><div class="lane"><div class="fill" style="width:83%"></div></div><span class="val">100</span></div>
+        <div class="row"><span>Limit A ideal</span><div class="lane"><div class="fill after" style="width:36%"></div></div><span class="val">shorter</span></div>
+        <div class="row"><span>Limit B ideal</span><div class="lane"><div class="fill" style="width:83%"></div></div><span class="val">same</span></div>
+      </div>
+      <div class="verdict" style="min-height:0">
+        <p><span class="pill b" style="margin-left:0">bottleneck</span> the run gets at least 20% shorter</p>
+        <p><span class="pill m" style="margin-left:0">minor</span> the run gets 5 to 20% shorter</p>
+        <p><span class="pill" style="margin-left:0">not a bottleneck</span> less than 5%</p>
+      </div>
+      <p class="foot">The bars are an illustration, not results. No answer is written by a person or a model.</p>
+    </div>
+  </div>
+</header>
+
+<section id="why">
+  <div class="wrap">
+    <div class="eyebrow">Why this matters beyond architecture</div>
+    <div class="intro">
+      <h2>Finding causes in data that nobody can read whole</h2>
+      <p>Data centers write logs, services write request traces, and instruments write measurements. In each case the useful question is causal: what, if changed, would change the outcome? An AI system that helps with science or engineering must answer this from the data, not from what is commonly believed.</p>
+    </div>
+    <div class="three">
+      <div><span class="n">Problem</span><h3>The true cause is rarely known</h3><p>After an outage, the root cause is a judgment that an engineer writes down. A benchmark built from such reports inherits the judgment.</p></div>
+      <div><span class="n">Usual workaround</span><h3>Plant the cause</h3><p>Many benchmarks inject one fault and ask the agent to find it. In a real system nobody planted the cause.</p></div>
+      <div><span class="n">Our setting</span><h3>Measure the cause</h3><p>A simulator can rerun the same workload with one parameter changed and everything else fixed. A counterfactual is then a measurement.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="task">
+  <div class="wrap">
+    <div class="eyebrow">The task</div>
+    <div class="intro">
+      <h2>One workload, one published system, eight windows of trace</h2>
+      <p>Each task takes the system of a published architecture paper and runs one workload on it. The agent works alone, with read-only tools. It cannot rerun the simulator.</p>
+    </div>
+    <div class="flow">
+      <div class="step"><h3>The agent gets</h3><ul><li>the configuration text, quoted from the paper</li><li>the workload and its input size</li><li>eight trace windows, fixed in advance</li><li>a list of hardware components</li></ul></div>
+      <div class="step"><h3>The agent reads</h3><p>It queries the traces with command-line tools: which task waits for which component, for how long, in which window.</p><p class="mono" style="font-size:0.78rem">bundle · analyze · view · sql</p></div>
+      <div class="step"><h3>The agent answers</h3><p>A ranked list. Each entry names a component, the part of it that is the problem, and a level.</p>
+        <div class="ans"><div><span>1 component A<small>part · bottleneck</small></span></div><div><span>2 component B<small>part · minor</small></span></div></div></div>
+      <div class="step"><h3>We score</h3><ul><li><strong>Top-1:</strong> is the first answer the most limiting component?</li><li><strong>Level accuracy:</strong> is every level right?</li><li><strong>Saving:</strong> what would acting on the first answer gain?</li></ul></div>
+    </div>
+    <div class="keyline">
+      <strong>How the key is measured</strong>
+      <span>simulate the task</span><span class="arrow">→</span><span>relax one limit</span><span class="arrow">→</span><span>rerun</span><span class="arrow">→</span><span>compare kernel time</span><span class="arrow">→</span>
+      <span><span class="pill b" style="margin-left:0">bottleneck</span> at least 20% shorter</span>
+      <span><span class="pill m" style="margin-left:0">minor</span> 5 to 20% shorter</span>
+    </div>
+  </div>
+</section>
+
+<section id="compare">
+  <div class="wrap">
+    <div class="eyebrow">Other benchmarks</div>
+    <div class="intro">
+      <h2>What the model gets, what it returns, and where the key comes from</h2>
+    </div>
+    <div class="scroll"><table>
+      <thead><tr><th>Benchmark</th><th>Model gets</th><th>Model returns</th><th>Key comes from</th><th>Agent</th><th class="num">Tasks</th></tr></thead>
+      <tbody>
+        <tr><td>QuArch</td><td>question text</td><td>choice or free text</td><td>models and exams, checked by experts</td><td>no</td><td class="num">2,671</td></tr>
+        <tr><td>VerilogEval</td><td>specification</td><td>Verilog code</td><td>testbench (function)</td><td>no</td><td class="num">156</td></tr>
+        <tr><td>ChipBench</td><td>specification, code, waveform</td><td>code</td><td>testbench (function)</td><td>no</td><td class="num">265</td></tr>
+        <tr><td>SWE-bench</td><td>repository, issue</td><td>code patch</td><td>unit tests (function)</td><td>yes</td><td class="num">2,294</td></tr>
+        <tr><td>MLE-bench</td><td>competition, data</td><td>submission</td><td>leaderboard score</td><td>yes</td><td class="num">75</td></tr>
+        <tr><td>ArchEval</td><td>design task, simulators</td><td>hardware design</td><td>simulated performance</td><td>yes</td><td class="num">20</td></tr>
+        <tr><td>TraceBench</td><td>time series of small physical systems</td><td>changed parameter</td><td>planted by the authors</td><td>yes</td><td class="num">15</td></tr>
+        <tr class="us"><td>ArchTraceBench</td><td>configuration, simulator traces</td><td>ranked components</td><td>relax-one simulations (measured performance)</td><td>yes</td><td class="num">in progress</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section id="roadmap">
+  <div class="wrap">
+    <div class="eyebrow">Roadmap</div>
+    <div class="intro">
+      <h2>The task format does not depend on the simulator</h2>
+      <p>Any simulator that can record what happens over time and rerun with one parameter changed can supply tasks. The first release uses one simulator. More are in preparation.</p>
+    </div>
+    <div class="road">
+      <div class="now"><h3>MGPUSim</h3><p>Multi-GPU systems. First release.</p></div>
+      <div><h3>gem5</h3><p>CPU systems. Planned.</p></div>
+      <div><h3>Accel-Sim</h3><p>GPU systems. Planned.</p></div>
+      <div><h3>ChampSim, Sniper</h3><p>CPU memory systems. Planned.</p></div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>ArchTraceBench · v0.1, work in progress</span>
+    <span>Code license: MIT · <a href="https://github.com/DX990307/ArchTraceBench">github.com/DX990307/ArchTraceBench</a></span>
+  </div>
+</footer>
+
+<script>
+// ---- hero: eight trace windows on a timeline
+(function () {
+  var t = document.getElementById('track');
+  for (var i = 0; i < 8; i++) { var b = document.createElement('b'); b.style.left = (5 + i * 12.5) + '%'; t.appendChild(b); }
+})();
+
+</script>
+</body>
+</html>
