@@ -164,6 +164,39 @@ a.ref { font-family: var(--mono); font-size: 0.74rem; text-decoration: none; }
 footer { border-top: 1px solid var(--rule); padding: 28px 0 48px; font-size: 0.88rem; color: var(--muted); }
 footer .wrap { display: flex; flex-wrap: wrap; gap: 10px 28px; justify-content: space-between; }
 
+/* ---------- interactive figures ---------- */
+.windows .track b { cursor: pointer; transition: background-color 0.15s; }
+.windows .track b:hover, .windows .track b:focus, .windows .track b.on { background: var(--signal); outline: none; }
+.toy h3, .sysmap h3 { margin-bottom: 4px; }
+.toy .sub, .sysmap .sub { font-size: 0.92rem; color: var(--muted); max-width: 70ch; }
+.toy .pick { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 6px; }
+.toy .pick .knob { padding: 7px 11px; }
+.toy .read { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 8px; padding-top: 14px; border-top: 1px dashed var(--rule); }
+.toy .read .big { font-family: var(--mono); font-size: 1.5rem; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.toy .read p { font-size: 0.84rem; color: var(--muted); }
+svg.chain .rq { transition: opacity 0.2s; }
+svg.chain .stage { cursor: pointer; }
+.sysgrid { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 20px; align-items: start; margin-top: 14px; }
+.sysgrid .scrollx { overflow-x: auto; }
+svg.sys { min-width: 560px; }
+svg.sys .blk { fill: none; stroke: var(--rule); stroke-width: 1.5; stroke-dasharray: 5 4; }
+svg.sys .blkt { font-family: var(--mono); font-size: 11px; fill: var(--muted); letter-spacing: 0.06em; }
+svg.sys .c rect { fill: var(--paper); stroke: var(--ink); stroke-width: 1.2; transition: fill 0.15s; }
+svg.sys .c text { font-family: var(--display); font-size: 14.5px; font-weight: 600; fill: var(--ink); pointer-events: none; }
+svg.sys .c .s2 { font-family: var(--mono); font-size: 9.5px; font-weight: 400; fill: var(--muted); }
+svg.sys .c { cursor: pointer; }
+svg.sys .c:hover rect, svg.sys .c:focus rect { fill: color-mix(in srgb, var(--blue) 14%, var(--panel)); }
+svg.sys .c:focus { outline: none; }
+svg.sys .c.on rect { fill: color-mix(in srgb, var(--signal) 14%, var(--panel)); stroke: var(--signal); stroke-width: 2.4; }
+svg.sys .c.plain rect { stroke: var(--rule); }
+svg.sys .w { stroke: var(--muted); stroke-width: 1.3; fill: none; }
+svg.sys .w.hot { stroke: var(--signal); stroke-width: 2.4; }
+.sysinfo { border-left: 3px solid var(--signal); padding: 2px 0 2px 16px; display: grid; gap: 10px; min-height: 230px; align-content: start; }
+.sysinfo .k { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.sysinfo p { font-size: 0.93rem; color: var(--muted); }
+.sysinfo .parts { display: flex; flex-wrap: wrap; gap: 6px; }
+.sysinfo .parts span { font-family: var(--mono); font-size: 0.78rem; padding: 2px 8px; border: 1px solid var(--rule); border-radius: 3px; background: var(--paper); }
+@media (max-width: 860px) { .sysgrid { grid-template-columns: minmax(0, 1fr); } .toy .read { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 860px) {
   .hero { grid-template-columns: minmax(0, 1fr); gap: 32px; padding: 36px 0 44px; }
   .three, .flow, .road { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -259,45 +292,18 @@ svg.chain .sm { font-size: 11px; fill: var(--signal); }
       <div class="tile"><div class="big">19 million</div><p>records in the full trace of one run: 2.3 GB for 67 microseconds of simulated time</p></div>
       <div class="tile"><div class="big">290,000</div><p>records in a single trace window of 2000 nanoseconds</p></div>
     </div>
-    <figure class="chainfig">
-      <svg class="chain" viewBox="0 0 1000 250" role="img" aria-label="Four components in a chain: compute units, L1 TLB, L2 TLB and page table walkers. Waiting requests pile up at the first three. The page table walkers are the limit.">
-      <rect x="40" y="96" width="170" height="62" rx="5" class="bx"/>
-      <text x="125" y="132" text-anchor="middle" class="bn">Compute units</text>
-      <circle cx="100" cy="80" r="7" class="rq"/>
-      <circle cx="125" cy="80" r="7" class="rq"/>
-      <circle cx="150" cy="80" r="7" class="rq"/>
-      <circle cx="100" cy="60" r="7" class="rq"/>
-      <circle cx="125" cy="60" r="7" class="rq"/>
-      <circle cx="150" cy="60" r="7" class="rq"/>
-      <circle cx="100" cy="40" r="7" class="rq"/>
-      <circle cx="125" cy="40" r="7" class="rq"/>
-      <circle cx="150" cy="40" r="7" class="rq"/>
-      <line x1="216" y1="127" x2="278" y2="127" class="ar"/><path d="M278 121 l10 6 l-10 6 z" class="ah"/>
-      <rect x="290" y="96" width="170" height="62" rx="5" class="bx"/>
-      <text x="375" y="132" text-anchor="middle" class="bn">L1 TLB</text>
-      <circle cx="350" cy="80" r="7" class="rq"/>
-      <circle cx="375" cy="80" r="7" class="rq"/>
-      <circle cx="400" cy="80" r="7" class="rq"/>
-      <circle cx="350" cy="60" r="7" class="rq"/>
-      <circle cx="375" cy="60" r="7" class="rq"/>
-      <circle cx="400" cy="60" r="7" class="rq"/>
-      <circle cx="350" cy="40" r="7" class="rq"/>
-      <line x1="466" y1="127" x2="528" y2="127" class="ar"/><path d="M528 121 l10 6 l-10 6 z" class="ah"/>
-      <rect x="540" y="96" width="170" height="62" rx="5" class="bx"/>
-      <text x="625" y="132" text-anchor="middle" class="bn">L2 TLB</text>
-      <circle cx="600" cy="80" r="7" class="rq"/>
-      <circle cx="625" cy="80" r="7" class="rq"/>
-      <circle cx="650" cy="80" r="7" class="rq"/>
-      <circle cx="600" cy="60" r="7" class="rq"/>
-      <circle cx="625" cy="60" r="7" class="rq"/>
-      <line x1="716" y1="127" x2="778" y2="127" class="ar"/><path d="M778 121 l10 6 l-10 6 z" class="ah"/>
-      <rect x="790" y="96" width="170" height="62" rx="5" class="cz"/>
-      <text x="875" y="132" text-anchor="middle" class="bn">Page table walkers</text>
-      <path d="M40 176 v10 h670 v-10" class="br"/><text x="375" y="210" text-anchor="middle" class="sy">requests wait here: all three look busy in the trace</text>
-      <path d="M790 176 v10 h170 v-10" class="bc"/><text x="875" y="210" text-anchor="middle" class="ca">the limit is here</text>
-      <circle cx="850" cy="80" r="7" class="sv"/><circle cx="875" cy="80" r="7" class="sv"/><circle cx="900" cy="80" r="7" class="sv"/><text x="875" y="58" text-anchor="middle" class="sm">all busy</text>
-      </svg>
-      <figcaption>Illustration. When one component is slow, the components before it fill up with waiting requests. In a trace, all of them look busy, and only one is the cause.</figcaption>
+    <figure class="chainfig toy" id="toy">
+      <div class="eyebrow">Try it · toy model</div>
+      <h3>Which component would you make faster?</h3>
+      <p class="sub">Requests flow from left to right. Each component handles a limited number per second and has a small waiting room. Make one component ideal and watch the queues and the run time.</p>
+      <div class="pick" role="group" aria-label="Component to make ideal" id="toy-pick"></div>
+      <svg class="chain" id="toy-svg" viewBox="0 0 1000 250" role="img" aria-label="A chain of four components with waiting requests shown as dots above each one."></svg>
+      <div class="read" aria-live="polite">
+        <div><div class="big" id="toy-time">100</div><p>run time for the same work (as given = 100)</p></div>
+        <div><div class="big" id="toy-verdict">as given</div><p id="toy-say">Three components are full of waiting requests. Only one limits the run.</p></div>
+        <div><div class="big" id="toy-limit">Page table walkers</div><p>the component that limits the run now</p></div>
+      </div>
+      <figcaption>A toy queueing model, not a result. It shows why the place where requests wait does not tell you the cause, and why relaxing one limit at a time does.</figcaption>
     </figure>
     <div class="three">
       <div><span class="n">The system</span><h3>Where requests wait is not where the cause is</h3><p>A request that is slow in one component is often waiting for another one. The place where requests queue up is a symptom. The cause can be several components away, and making the busy-looking component faster can even make the run longer.</p></div>
@@ -315,6 +321,21 @@ svg.chain .sm { font-size: 11px; fill: var(--signal); }
       <h2>One workload, one published system, eight windows of trace</h2>
       <p>Each task takes the system of a published architecture paper and runs one workload on it. The agent works alone, with read-only tools. It cannot rerun the simulator.</p>
     </div>
+    <figure class="sysmap" id="sysmap" style="margin-bottom:22px">
+      <div class="eyebrow">Explore · the kind of system in a task</div>
+      <h3>Four GPUs that share one address space</h3>
+      <p class="sub">Select a component to see what it does and which of its parts an answer can name. Three more GPUs have the same parts as GPU 1.</p>
+      <div class="sysgrid">
+        <div class="scrollx"><svg class="sys" id="sys-svg" viewBox="0 0 770 470" role="group" aria-label="Block diagram of a host with an IOMMU and four GPUs connected by an inter-GPU link. GPU 1 shows its command processor, compute units, L1 and L2 TLBs, L1 and L2 caches, memory and remote memory engine."></svg></div>
+        <div class="sysinfo" aria-live="polite">
+          <div class="k" id="sys-kind"></div>
+          <h3 id="sys-name"></h3>
+          <p id="sys-role"></p>
+          <div><div class="k" style="margin-bottom:6px" id="sys-pk"></div><div class="parts" id="sys-parts"></div></div>
+          <p id="sys-relax"></p>
+        </div>
+      </div>
+    </figure>
     <div class="flow">
       <div class="step"><h3>The agent gets</h3><ul><li>the configuration text, quoted from the paper</li><li>the workload and its input size</li><li>eight trace windows, fixed in advance</li><li>a list of hardware components</li></ul></div>
       <div class="step"><h3>The agent reads</h3><p>It queries the traces with command-line tools: which task waits for which component, for how long, in which window.</p><p class="mono" style="font-size:0.78rem">bundle · analyze · view · sql</p></div>
@@ -399,6 +420,159 @@ svg.chain .sm { font-size: 11px; fill: var(--signal); }
   for (var i = 0; i < 8; i++) { var b = document.createElement('b'); b.style.left = (5 + i * 12.5) + '%'; t.appendChild(b); }
 })();
 
+</script>
+<script>
+// ---- hero strip: the eight trace windows of one example task, bar height = number of records
+(function () {
+  var N = [291637, 71088, 324137, 114676, 37616, 100365, 99049, 46559], t = document.getElementById('track');
+  if (!t) return;
+  var cap = t.parentNode.querySelector('.cap span:nth-child(2)'), base = cap.textContent, max = Math.max.apply(null, N);
+  t.style.height = '46px';
+  Array.prototype.forEach.call(t.querySelectorAll('b'), function (b, i) {
+    b.style.height = Math.round(8 + 36 * N[i] / max) + 'px';
+    b.tabIndex = 0; b.setAttribute('role', 'img');
+    var txt = 'window ' + i + ' · ' + N[i].toLocaleString('en-US') + ' records';
+    b.setAttribute('aria-label', txt);
+    function on() { cap.textContent = txt; b.classList.add('on'); }
+    function off() { cap.textContent = base; b.classList.remove('on'); }
+    b.addEventListener('mouseenter', on); b.addEventListener('mouseleave', off);
+    b.addEventListener('focus', on); b.addEventListener('blur', off);
+  });
+})();
+
+// ---- toy tandem queue: four stages, finite waiting rooms, one stage can be made ideal
+(function () {
+  var svg = document.getElementById('toy-svg'); if (!svg) return;
+  var NS = 'http://www.w3.org/2000/svg';
+  var ST = [ { n: 'Compute units', r: 14 }, { n: 'L1 TLB', r: 10 }, { n: 'L2 TLB', r: 8 }, { n: 'Page table walkers', r: 3 } ];
+  var X = [40, 290, 540, 790], CAP = 9, IDEAL = 60, pickId = -1;
+  function el(n, a, txt) { var e = document.createElementNS(NS, n); for (var k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; svg.appendChild(e); return e; }
+  var box = [], dots = [], brace, braceT, cz, czT;
+  ST.forEach(function (s, k) {
+    box[k] = el('rect', { x: X[k], y: 96, width: 170, height: 62, rx: 5, class: 'bx stage' });
+    el('text', { x: X[k] + 85, y: 132, 'text-anchor': 'middle', class: 'bn' }, s.n);
+    dots[k] = [];
+    for (var i = 0; i < CAP; i++) dots[k].push(el('circle', { cx: X[k] + 60 + (i % 3) * 25, cy: 80 - Math.floor(i / 3) * 20, r: 7, class: 'rq' }));
+    if (k < 3) { el('line', { x1: X[k] + 176, y1: 127, x2: X[k] + 238, y2: 127, class: 'ar' }); el('path', { d: 'M' + (X[k] + 238) + ' 121 l10 6 l-10 6 z', class: 'ah' }); }
+    if (k > 0) box[k].addEventListener('click', function () { choose(k); });
+  });
+  brace = el('path', { class: 'br' }); braceT = el('text', { y: 210, 'text-anchor': 'middle', class: 'sy' });
+  cz = el('path', { class: 'bc' }); czT = el('text', { y: 210, 'text-anchor': 'middle', class: 'ca' }, 'the limit is here');
+  function rate(k) { return k === pickId ? IDEAL : ST[k].r; }
+  function limit() { var m = 1; for (var k = 2; k < 4; k++) if (rate(k) < rate(m)) m = k; return m; }   // stage 0 is the source
+  // queue length of each waiting room; the room in front of stage k holds requests that wait for stage k
+  var q = [CAP, CAP, CAP, 2], credit = [0, 0, 0, 0], last = 0, running = false;
+  function steady() { var L = limit(); for (var k = 0; k < 4; k++) q[k] = k <= L ? (k === L ? 3 : CAP) : 1; q[0] = CAP; if (L < 3) for (var j = L + 1; j < 4; j++) q[j] = 1; }
+  function draw() {
+    var L = limit();
+    for (var k = 0; k < 4; k++) {
+      for (var i = 0; i < CAP; i++) { dots[k][i].style.opacity = i < q[k] ? (k === L ? 1 : 0.75) : 0; dots[k][i].setAttribute('class', k === L ? 'sv' : 'rq'); }
+      box[k].setAttribute('class', (k === L ? 'cz' : 'bx') + ' stage');
+    }
+    var x0 = X[0], x1 = X[L - 1] + 170;
+    brace.setAttribute('d', 'M' + x0 + ' 176 v10 h' + (x1 - x0) + ' v-10');
+    braceT.setAttribute('x', (x0 + x1) / 2);
+    braceT.textContent = L > 1 ? 'requests wait here: these look busy in the trace' : 'requests wait here';
+    cz.setAttribute('d', 'M' + X[L] + ' 176 v10 h170 v-10'); czT.setAttribute('x', X[L] + 85);
+  }
+  function step(ts) {
+    if (!running) return;
+    var dt = Math.min(0.1, (ts - last) / 1000 || 0); last = ts;
+    q[0] = CAP;                                            // the source always has work
+    for (var k = 3; k >= 1; k--) {                         // stage k serves the room q[k]; stage k-1 feeds it
+      credit[k] += rate(k) * dt;
+      while (credit[k] >= 1) { credit[k] -= 1; if (q[k] > 0) q[k]--; }
+      if (credit[k] > 1) credit[k] = 1;
+    }
+    for (k = 1; k <= 3; k++) {                             // move requests forward where the next room has space
+      credit[0] += 0;                                      // (kept for clarity: the source needs no credit)
+      var feed = k === 1 ? ST[0].r : rate(k - 1);
+      feedAcc[k] += feed * dt;
+      while (feedAcc[k] >= 1) { feedAcc[k] -= 1; if (q[k] < CAP && (k === 1 || q[k - 1] > 0)) { q[k]++; } }
+      if (feedAcc[k] > 1) feedAcc[k] = 1;
+    }
+    draw(); requestAnimationFrame(step);
+  }
+  var feedAcc = [0, 0, 0, 0];
+  var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function choose(k) {
+    pickId = k;
+    Array.prototype.forEach.call(document.querySelectorAll('#toy-pick .knob'), function (b) { b.setAttribute('aria-pressed', String(+b.dataset.k === k)); });
+    var L = limit(), base = ST[3].r, thr = rate(L), time = 100 * base / thr, pct = time - 100;
+    document.getElementById('toy-time').textContent = time.toFixed(0);
+    var v = document.getElementById('toy-verdict'), say = document.getElementById('toy-say');
+    if (k < 0) { v.textContent = 'as given'; say.textContent = 'Three components are full of waiting requests. Only one limits the run.'; }
+    else if (pct <= -20) { v.textContent = Math.round(pct) + '%: bottleneck'; say.textContent = 'The run gets much shorter. This component was the limit. Now another one is.'; }
+    else { v.textContent = '0%: not a bottleneck'; say.textContent = 'Nothing changes. This component looked busy, but its requests were waiting for a later one.'; }
+    document.getElementById('toy-limit').textContent = ST[L].n;
+    if (still) { steady(); draw(); }
+  }
+  var pick = document.getElementById('toy-pick');
+  [[-1, 'As given'], [1, 'L1 TLB ideal'], [2, 'L2 TLB ideal'], [3, 'Page table walkers ideal']].forEach(function (o) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'knob'; b.dataset.k = o[0]; b.id = 'toy-k' + (o[0] + 1); b.textContent = o[1];
+    b.addEventListener('click', function () { choose(o[0]); }); pick.appendChild(b);
+  });
+  steady(); choose(-1); draw();
+  if (!still) { running = true; requestAnimationFrame(function (t) { last = t; requestAnimationFrame(step); }); }
+})();
+
+// ---- system map: host, four GPUs, the components an answer can name
+(function () {
+  var svg = document.getElementById('sys-svg'); if (!svg) return;
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(n, a, txt, parent) { var e = document.createElementNS(NS, n); for (var k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; (parent || svg).appendChild(e); return e; }
+  var C = {
+    cpu:  { x: 25, y: 60, w: 120, h: 46, n: 'CPU and driver', kind: 'Host', role: 'Runs the program, copies data to the GPUs and tells each GPU which kernel to launch.', parts: [], relax: 'Not one of the components an answer ranks.' },
+    iommu:{ x: 25, y: 312, w: 120, h: 56, n: 'IOMMU', s: 'page table walkers', kind: 'Host · address translation', role: 'When both TLB levels miss, a page table walker looks the address up in the page table. A fixed number of walkers serve all four GPUs.', parts: ['walkers', 'latency'], relax: 'Relaxed by giving it many more walkers, or by making a walk take no time.' },
+    cp:   { x: 205, y: 60, w: 112, h: 46, n: 'Command proc.', kind: 'GPU', role: 'Receives a kernel from the driver, hands its work to the compute units and reports when the kernel is done.', parts: ['overhead'], relax: 'Relaxed by removing the time it spends per kernel launch.' },
+    cu:   { x: 335, y: 60, w: 220, h: 46, n: 'Compute units', kind: 'GPU', role: 'Execute the kernel. Every memory access they make needs an address translation first, then data from the cache hierarchy.', parts: [], relax: 'Not one of the components an answer ranks. They are where the waiting shows up.' },
+    l1t:  { x: 205, y: 140, w: 112, h: 46, n: 'L1 TLB', s: 'per compute unit', kind: 'GPU · address translation', role: 'A small table of recent address translations, one per compute unit. A miss goes to the L2 TLB.', parts: ['capacity', 'miss buffer (MSHR)'], relax: 'Relaxed by making the table large enough to hold every page the workload touches.' },
+    l2t:  { x: 205, y: 220, w: 112, h: 46, n: 'L2 TLB', s: 'shared', kind: 'GPU · address translation', role: 'A larger translation table shared by all compute units of the GPU. A miss goes to the page table walkers.', parts: ['capacity', 'miss buffer (MSHR)'], relax: 'Relaxed by making the table large, or by letting it track more misses at once.' },
+    l1c:  { x: 335, y: 140, w: 112, h: 46, n: 'L1 cache', s: 'per compute unit', kind: 'GPU · data', role: 'Holds recently used data close to a compute unit. A miss goes to the L2 cache.', parts: ['miss buffer (MSHR)', 'throughput'], relax: 'Relaxed by letting it track more misses at once, or serve more requests per cycle.' },
+    l2c:  { x: 335, y: 220, w: 112, h: 46, n: 'L2 cache', s: 'shared', kind: 'GPU · data', role: 'Shared by the compute units of one GPU. A miss goes to this GPU’s memory, or to another GPU if the page lives there.', parts: ['miss buffer (MSHR)', 'throughput'], relax: 'Relaxed by letting it track more misses at once, or serve more requests per cycle.' },
+    dram: { x: 465, y: 220, w: 90, h: 46, n: 'Memory', s: 'DRAM', kind: 'GPU · data', role: 'The GPU’s own memory. It answers after a fixed delay.', parts: ['latency'], relax: 'Relaxed by removing the delay.' },
+    rdma: { x: 335, y: 312, w: 112, h: 56, n: 'Remote memory', s: 'RDMA engine', kind: 'GPU · communication', role: 'Sends a request to another GPU when the page lives there, and holds requests that are on their way.', parts: ['buffer'], relax: 'Relaxed by giving it room for many more requests in flight.' },
+    link: { x: 335, y: 420, w: 420, h: 34, n: 'Inter-GPU link', kind: 'Communication', role: 'Carries data between the GPUs. Every remote access and every page migration crosses it.', parts: ['bandwidth', 'latency'], relax: 'Relaxed by raising the bandwidth far above what the run uses, or removing the delay per message.' }
+  };
+  el('rect', { x: 10, y: 20, width: 150, height: 365, rx: 8, class: 'blk' }); el('text', { x: 22, y: 42, class: 'blkt' }, 'HOST');
+  el('rect', { x: 190, y: 20, width: 380, height: 365, rx: 8, class: 'blk' }); el('text', { x: 202, y: 42, class: 'blkt' }, 'GPU 1');
+  // wires: [path, the two components it joins]
+  var W = [
+    ['M145 83 H205', 'cpu', 'cp'], ['M317 83 H335', 'cp', 'cu'],
+    ['M380 106 V123 H261 V140', 'cu', 'l1t'], ['M391 106 V140', 'cu', 'l1c'],
+    ['M261 186 V220', 'l1t', 'l2t'], ['M261 266 V340 H145', 'l2t', 'iommu'],
+    ['M391 186 V220', 'l1c', 'l2c'], ['M447 243 H465', 'l2c', 'dram'], ['M391 266 V312', 'l2c', 'rdma'],
+    ['M391 368 V420', 'rdma', 'link']
+  ].map(function (w) { return { p: el('path', { d: w[0], class: 'w' }), a: w[1], b: w[2] }; });
+  [2, 3, 4].forEach(function (g, i) {
+    var y = 60 + i * 95; el('rect', { x: 600, y: y, width: 125, height: 70, rx: 6, class: 'blk' });
+    el('text', { x: 662, y: y + 40, 'text-anchor': 'middle', class: 'blkt' }, 'GPU ' + g);
+    el('path', { d: 'M725 ' + (y + 35) + ' H742 V420', class: 'w' });
+  });
+  var G = {};
+  Object.keys(C).forEach(function (id) {
+    var c = C[id], g = el('g', { class: 'c' + (c.parts.length ? '' : ' plain'), tabindex: 0, role: 'button', 'aria-label': c.n });
+    el('rect', { x: c.x, y: c.y, width: c.w, height: c.h, rx: 5 }, null, g);
+    el('text', { x: c.x + c.w / 2, y: c.y + (c.s ? c.h / 2 - 2 : c.h / 2 + 5), 'text-anchor': 'middle' }, c.n, g);
+    if (c.s) el('text', { x: c.x + c.w / 2, y: c.y + c.h / 2 + 13, 'text-anchor': 'middle', class: 's2' }, c.s, g);
+    g.addEventListener('click', function () { show(id); });
+    g.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(id); } });
+    G[id] = g;
+  });
+  function show(id) {
+    var c = C[id];
+    Object.keys(G).forEach(function (k) { G[k].setAttribute('class', 'c' + (C[k].parts.length ? '' : ' plain') + (k === id ? ' on' : '')); });
+    W.forEach(function (w) { w.p.setAttribute('class', 'w' + (w.a === id || w.b === id ? ' hot' : '')); });
+    document.getElementById('sys-kind').textContent = c.kind;
+    document.getElementById('sys-name').textContent = c.n + (c.s && id !== 'iommu' ? '' : '');
+    document.getElementById('sys-role').textContent = c.role;
+    document.getElementById('sys-pk').textContent = c.parts.length ? 'Parts an answer can name' : '';
+    var p = document.getElementById('sys-parts'); p.textContent = '';
+    c.parts.forEach(function (t) { var s = document.createElement('span'); s.textContent = t; p.appendChild(s); });
+    document.getElementById('sys-relax').textContent = c.relax;
+  }
+  show('iommu');
+})();
 </script>
 </body>
 </html>
