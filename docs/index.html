@@ -295,7 +295,7 @@ svg.chain .sm { font-size: 11px; fill: var(--signal); }
     <figure class="chainfig toy" id="toy">
       <div class="eyebrow">Try it · toy model</div>
       <h3>Which component would you make faster?</h3>
-      <p class="sub">Requests flow from left to right. Each component handles a limited number per second and has a small waiting room. Make one component ideal and watch the queues and the run time.</p>
+      <p class="sub">Requests flow from left to right. Each component handles a limited number per second and has a small waiting room. A request can move on only when the next waiting room has space. Make one component ideal and watch the flow and the run time.</p>
       <div class="pick" role="group" aria-label="Component to make ideal" id="toy-pick"></div>
       <svg class="chain" id="toy-svg" viewBox="0 0 1000 250" role="img" aria-label="A chain of four components with waiting requests shown as dots above each one."></svg>
       <div class="read" aria-live="polite">
@@ -462,7 +462,7 @@ svg.chain .sm { font-size: 11px; fill: var(--signal); }
   function limit() { var m = 1; for (var k = 2; k < 4; k++) if (rate(k) < rate(m)) m = k; return m; }   // stage 0 is the source
   // queue length of each waiting room; the room in front of stage k holds requests that wait for stage k
   var q = [CAP, CAP, CAP, 2], credit = [0, 0, 0, 0], last = 0, running = false;
-  function steady() { var L = limit(); for (var k = 0; k < 4; k++) q[k] = k <= L ? (k === L ? 3 : CAP) : 1; q[0] = CAP; if (L < 3) for (var j = L + 1; j < 4; j++) q[j] = 1; }
+  function steady() { var L = limit(); for (var k = 0; k < 4; k++) q[k] = k <= L ? CAP : 1; }
   function draw() {
     var L = limit();
     for (var k = 0; k < 4; k++) {
@@ -475,25 +475,28 @@ svg.chain .sm { font-size: 11px; fill: var(--signal); }
     braceT.textContent = L > 1 ? 'requests wait here: these look busy in the trace' : 'requests wait here';
     cz.setAttribute('d', 'M' + X[L] + ' 176 v10 h170 v-10'); czT.setAttribute('x', X[L] + 85);
   }
+  var fly = [];
   function step(ts) {
     if (!running) return;
     var dt = Math.min(0.1, (ts - last) / 1000 || 0); last = ts;
-    q[0] = CAP;                                            // the source always has work
-    for (var k = 3; k >= 1; k--) {                         // stage k serves the room q[k]; stage k-1 feeds it
-      credit[k] += rate(k) * dt;
-      while (credit[k] >= 1) { credit[k] -= 1; if (q[k] > 0) q[k]--; }
-      if (credit[k] > 1) credit[k] = 1;
+    // Stage k takes one request from its own waiting room and hands it to the next room.
+    // It can only do so when the next room has space, so a slow stage fills every room before it.
+    for (var k = 3; k >= 0; k--) {
+      credit[k] += (k === 0 ? ST[0].r : rate(k)) * dt;
+      while (credit[k] >= 1) {
+        var has = k === 0 || q[k] > 0, space = k === 3 || q[k + 1] < CAP;
+        if (!has || !space) { credit[k] = 1; break; }
+        credit[k] -= 1; if (k > 0) q[k]--; if (k < 3) q[k + 1]++;
+        fly.push({ e: el('circle', { cy: 127, r: 5, class: 'sv' }), x0: X[k] + 176, x1: k < 3 ? X[k] + 236 : 998, t0: ts });
+      }
     }
-    for (k = 1; k <= 3; k++) {                             // move requests forward where the next room has space
-      credit[0] += 0;                                      // (kept for clarity: the source needs no credit)
-      var feed = k === 1 ? ST[0].r : rate(k - 1);
-      feedAcc[k] += feed * dt;
-      while (feedAcc[k] >= 1) { feedAcc[k] -= 1; if (q[k] < CAP && (k === 1 || q[k - 1] > 0)) { q[k]++; } }
-      if (feedAcc[k] > 1) feedAcc[k] = 1;
-    }
+    q[0] = CAP;                                            // the compute units always have more work
+    fly = fly.filter(function (f) {                        // a dot crosses an arrow each time a request is handed over
+      var u = (ts - f.t0) / 280; if (u >= 1) { svg.removeChild(f.e); return false; }
+      f.e.setAttribute('cx', f.x0 + (f.x1 - f.x0) * u); return true;
+    });
     draw(); requestAnimationFrame(step);
   }
-  var feedAcc = [0, 0, 0, 0];
   var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function choose(k) {
     pickId = k;
