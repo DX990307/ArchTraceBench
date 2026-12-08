@@ -176,6 +176,29 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 10px 28px; justify-content: 
   .three, .flow, .road, .tiles, .knobs { grid-template-columns: minmax(0, 1fr); }
   section { padding: 44px 0; }
 }
+html { scroll-behavior: smooth; }
+section { scroll-margin-top: 12px; }
+.hl { font-weight: 600; box-shadow: inset 0 -0.42em 0 color-mix(in srgb, var(--signal) 24%, transparent); }
+.chainfig { margin-bottom: 22px; padding: 22px 18px 16px; overflow-x: auto; }
+.chainfig .scrollx { overflow-x: auto; }
+svg.chain { min-width: 620px; }
+svg.chain .bx { fill: var(--paper); stroke: var(--rule); stroke-width: 1.5; }
+svg.chain .cz { fill: color-mix(in srgb, var(--signal) 10%, var(--panel)); stroke: var(--signal); stroke-width: 2.5; }
+svg.chain .bn { font-family: var(--display); font-size: 17px; font-weight: 600; fill: var(--ink); }
+svg.chain .rq { fill: var(--muted); opacity: 0.75; }
+svg.chain .sv { fill: var(--signal); }
+svg.chain .ar { stroke: var(--ink); stroke-width: 1.5; }
+svg.chain .ah { fill: var(--ink); }
+svg.chain .br { fill: none; stroke: var(--muted); stroke-width: 1.2; }
+svg.chain .bc { fill: none; stroke: var(--signal); stroke-width: 1.8; }
+svg.chain .sy { font-family: var(--body); font-size: 14px; fill: var(--muted); }
+svg.chain .ca { font-family: var(--body); font-size: 14px; font-weight: 600; fill: var(--signal); }
+svg.chain .sm { font-size: 11px; fill: var(--signal); }
+.flow .step:not(:last-child)::after { content: "\2192"; position: absolute; right: -19px; top: 16px; width: 22px; height: 22px; line-height: 20px; text-align: center; font-family: var(--mono); font-size: 0.8rem; color: var(--ink); background: var(--paper); border: 1px solid var(--rule); border-radius: 50%; z-index: 1; }
+.road h3 .pill { margin-left: 8px; font-size: 0.66rem; vertical-align: 2px; }
+@media (max-width: 860px) { .flow .step::after { display: none; } }
+@media (max-width: 520px) { .windows .cap { justify-content: center; } .windows .cap span:first-child, .windows .cap span:last-child { display: none; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 @media (prefers-reduced-motion: reduce) { .meter .fill, .tip { transition: none; } }
 </style>
 </head>
@@ -193,7 +216,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 10px 28px; justify-content: 
     <div>
       <div class="status"><i></i>v0.1 · work in progress</div>
       <h1>Can an AI agent find what makes a simulated computer slow?</h1>
-      <p class="lede">ArchTraceBench gives an LLM agent the traces of a computer architecture simulator and asks which hardware component limits the run. The answer is not written by a person. It is measured: we change the component in the simulator and see whether the run gets faster.</p>
+      <p class="lede">ArchTraceBench gives an LLM agent the traces of a computer architecture simulator and asks which hardware component limits the run. The answer is not written by a person. <span class="hl">It is measured:</span> we change the component in the simulator and see whether the run gets faster.</p>
       <p class="who"><span class="eyebrow">Contributor</span> Daoxuan Xu</p>
       <div class="cta">
         <a class="btn" href="https://github.com/DX990307/ArchTraceBench">GitHub repository</a>
@@ -236,6 +259,46 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 10px 28px; justify-content: 
       <div class="tile"><div class="big">19 million</div><p>records in the full trace of one run: 2.3 GB for 67 microseconds of simulated time</p></div>
       <div class="tile"><div class="big">290,000</div><p>records in a single trace window of 2000 nanoseconds</p></div>
     </div>
+    <figure class="chainfig">
+      <svg class="chain" viewBox="0 0 1000 250" role="img" aria-label="Four components in a chain: compute units, L1 TLB, L2 TLB and page table walkers. Waiting requests pile up at the first three. The page table walkers are the limit.">
+      <rect x="40" y="96" width="170" height="62" rx="5" class="bx"/>
+      <text x="125" y="132" text-anchor="middle" class="bn">Compute units</text>
+      <circle cx="100" cy="80" r="7" class="rq"/>
+      <circle cx="125" cy="80" r="7" class="rq"/>
+      <circle cx="150" cy="80" r="7" class="rq"/>
+      <circle cx="100" cy="60" r="7" class="rq"/>
+      <circle cx="125" cy="60" r="7" class="rq"/>
+      <circle cx="150" cy="60" r="7" class="rq"/>
+      <circle cx="100" cy="40" r="7" class="rq"/>
+      <circle cx="125" cy="40" r="7" class="rq"/>
+      <circle cx="150" cy="40" r="7" class="rq"/>
+      <line x1="216" y1="127" x2="278" y2="127" class="ar"/><path d="M278 121 l10 6 l-10 6 z" class="ah"/>
+      <rect x="290" y="96" width="170" height="62" rx="5" class="bx"/>
+      <text x="375" y="132" text-anchor="middle" class="bn">L1 TLB</text>
+      <circle cx="350" cy="80" r="7" class="rq"/>
+      <circle cx="375" cy="80" r="7" class="rq"/>
+      <circle cx="400" cy="80" r="7" class="rq"/>
+      <circle cx="350" cy="60" r="7" class="rq"/>
+      <circle cx="375" cy="60" r="7" class="rq"/>
+      <circle cx="400" cy="60" r="7" class="rq"/>
+      <circle cx="350" cy="40" r="7" class="rq"/>
+      <line x1="466" y1="127" x2="528" y2="127" class="ar"/><path d="M528 121 l10 6 l-10 6 z" class="ah"/>
+      <rect x="540" y="96" width="170" height="62" rx="5" class="bx"/>
+      <text x="625" y="132" text-anchor="middle" class="bn">L2 TLB</text>
+      <circle cx="600" cy="80" r="7" class="rq"/>
+      <circle cx="625" cy="80" r="7" class="rq"/>
+      <circle cx="650" cy="80" r="7" class="rq"/>
+      <circle cx="600" cy="60" r="7" class="rq"/>
+      <circle cx="625" cy="60" r="7" class="rq"/>
+      <line x1="716" y1="127" x2="778" y2="127" class="ar"/><path d="M778 121 l10 6 l-10 6 z" class="ah"/>
+      <rect x="790" y="96" width="170" height="62" rx="5" class="cz"/>
+      <text x="875" y="132" text-anchor="middle" class="bn">Page table walkers</text>
+      <path d="M40 176 v10 h670 v-10" class="br"/><text x="375" y="210" text-anchor="middle" class="sy">requests wait here: all three look busy in the trace</text>
+      <path d="M790 176 v10 h170 v-10" class="bc"/><text x="875" y="210" text-anchor="middle" class="ca">the limit is here</text>
+      <circle cx="850" cy="80" r="7" class="sv"/><circle cx="875" cy="80" r="7" class="sv"/><circle cx="900" cy="80" r="7" class="sv"/><text x="875" y="58" text-anchor="middle" class="sm">all busy</text>
+      </svg>
+      <figcaption>Illustration. When one component is slow, the components before it fill up with waiting requests. In a trace, all of them look busy, and only one is the cause.</figcaption>
+    </figure>
     <div class="three">
       <div><span class="n">The system</span><h3>Where requests wait is not where the cause is</h3><p>A request that is slow in one component is often waiting for another one. The place where requests queue up is a symptom. The cause can be several components away, and making the busy-looking component faster can even make the run longer.</p></div>
       <div><span class="n">Today</span><h3>People screen by guessing</h3><p>With a trace viewer, a person can follow a few components at a time and must already suspect where to look. So the researcher guesses a cause, changes one parameter and reruns. Testing every limit of one task this way takes 13 to 15 reruns.</p></div>
@@ -314,10 +377,10 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 10px 28px; justify-content: 
       <p>Any simulator that can record what happens over time and rerun with one parameter changed can supply tasks. The first release uses one simulator. More are in preparation.</p>
     </div>
     <div class="road">
-      <div class="now"><h3>MGPUSim</h3><p>Multi-GPU systems. First release.</p></div>
-      <div><h3>gem5</h3><p>CPU systems. Planned.</p></div>
-      <div><h3>Accel-Sim</h3><p>GPU systems. Planned.</p></div>
-      <div><h3>ChampSim, Sniper</h3><p>CPU memory systems. Planned.</p></div>
+      <div class="now"><h3>MGPUSim<span class="pill b">first release</span></h3><p>Multi-GPU systems. First release.</p></div>
+      <div><h3>gem5<span class="pill">in preparation</span></h3><p>CPU systems. Planned.</p></div>
+      <div><h3>Accel-Sim<span class="pill">in preparation</span></h3><p>GPU systems. Planned.</p></div>
+      <div><h3>ChampSim, Sniper<span class="pill">in preparation</span></h3><p>CPU memory systems. Planned.</p></div>
     </div>
   </div>
 </section>
