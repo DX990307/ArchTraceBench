@@ -174,7 +174,6 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 10px 28px; justify-content: 
 .toy .read { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 8px; padding-top: 14px; border-top: 1px dashed var(--rule); }
 .toy .read .big { font-family: var(--mono); font-size: 1.5rem; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .toy .read p { font-size: 0.84rem; color: var(--muted); }
-svg.chain .rq { transition: opacity 0.2s; }
 svg.chain .stage { cursor: pointer; }
 .sysgrid { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 20px; align-items: start; margin-top: 14px; }
 .sysgrid .scrollx { overflow-x: auto; }
@@ -440,19 +439,18 @@ svg.chain .sm { font-size: 11px; fill: var(--signal); }
   });
 })();
 
-// ---- toy tandem queue: four stages, finite waiting rooms, one stage can be made ideal
+// ---- toy tandem queue: four stages, finite waiting rooms, one stage can be made ideal.
+// Every dot is one request. It keeps its identity: it waits in a room, then moves to the next room.
 (function () {
   var svg = document.getElementById('toy-svg'); if (!svg) return;
   var NS = 'http://www.w3.org/2000/svg';
   var ST = [ { n: 'Compute units', r: 14 }, { n: 'L1 TLB', r: 10 }, { n: 'L2 TLB', r: 8 }, { n: 'Page table walkers', r: 3 } ];
   var X = [40, 290, 540, 790], CAP = 9, IDEAL = 60, pickId = -1;
   function el(n, a, txt) { var e = document.createElementNS(NS, n); for (var k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; svg.appendChild(e); return e; }
-  var box = [], dots = [], brace, braceT, cz, czT;
+  var box = [], brace, braceT, cz, czT;
   ST.forEach(function (s, k) {
     box[k] = el('rect', { x: X[k], y: 96, width: 170, height: 62, rx: 5, class: 'bx stage' });
     el('text', { x: X[k] + 85, y: 132, 'text-anchor': 'middle', class: 'bn' }, s.n);
-    dots[k] = [];
-    for (var i = 0; i < CAP; i++) dots[k].push(el('circle', { cx: X[k] + 60 + (i % 3) * 25, cy: 80 - Math.floor(i / 3) * 20, r: 7, class: 'rq' }));
     if (k < 3) { el('line', { x1: X[k] + 176, y1: 127, x2: X[k] + 238, y2: 127, class: 'ar' }); el('path', { d: 'M' + (X[k] + 238) + ' 121 l10 6 l-10 6 z', class: 'ah' }); }
     if (k > 0) box[k].addEventListener('click', function () { choose(k); });
   });
@@ -460,42 +458,51 @@ svg.chain .sm { font-size: 11px; fill: var(--signal); }
   cz = el('path', { class: 'bc' }); czT = el('text', { y: 210, 'text-anchor': 'middle', class: 'ca' }, 'the limit is here');
   function rate(k) { return k === pickId ? IDEAL : ST[k].r; }
   function limit() { var m = 1; for (var k = 2; k < 4; k++) if (rate(k) < rate(m)) m = k; return m; }   // stage 0 is the source
-  // queue length of each waiting room; the room in front of stage k holds requests that wait for stage k
-  var q = [CAP, CAP, CAP, 2], credit = [0, 0, 0, 0], last = 0, running = false;
-  function steady() { var L = limit(); for (var k = 0; k < 4; k++) q[k] = k <= L ? CAP : 1; }
-  function draw() {
+  // rooms[k][i] is the request in seat i of the waiting room of stage k, or null. Seats fill from the front and
+  // empty from the back, so only the request that leaves and the one that arrives ever move.
+  var rooms = [0, 1, 2, 3].map(function () { var r = []; for (var i = 0; i < CAP; i++) r.push(null); return r; }), gone = [], credit = [0, 0, 0, 0], last = 0;
+  function slot(k, i) { return [X[k] + 60 + (i % 3) * 25, 80 - Math.floor(i / 3) * 20]; }
+  function count(k) { var n = 0; rooms[k].forEach(function (t) { if (t) n++; }); return n; }
+  function seat(k, t) { rooms[k][rooms[k].indexOf(null)] = t; }
+  function leave(k) { for (var i = CAP - 1; i >= 0; i--) if (rooms[k][i]) { var t = rooms[k][i]; rooms[k][i] = null; return t; } }
+  function mk(k, o) { var p = slot(k, rooms[k].indexOf(null)), t = { e: el('circle', { r: 7, class: 'rq', cx: p[0], cy: p[1] }), x: p[0], y: p[1], o: o }; t.e.style.opacity = o; seat(k, t); }
+  function reset() {                                       // the state the chain settles into
+    rooms.forEach(function (r) { r.forEach(function (t, i) { if (t) svg.removeChild(t.e); r[i] = null; }); });
+    gone.forEach(function (t) { svg.removeChild(t.e); }); gone.length = 0;
+    var L = limit(); for (var k = 0; k < 4; k++) for (var i = 0; i < (k <= L ? CAP : 1); i++) mk(k, 1);
+  }
+  function frame() {
     var L = limit();
-    for (var k = 0; k < 4; k++) {
-      for (var i = 0; i < CAP; i++) { dots[k][i].style.opacity = i < q[k] ? (k === L ? 1 : 0.75) : 0; dots[k][i].setAttribute('class', k === L ? 'sv' : 'rq'); }
-      box[k].setAttribute('class', (k === L ? 'cz' : 'bx') + ' stage');
-    }
+    for (var k = 0; k < 4; k++) box[k].setAttribute('class', (k === L ? 'cz' : 'bx') + ' stage');
     var x0 = X[0], x1 = X[L - 1] + 170;
     brace.setAttribute('d', 'M' + x0 + ' 176 v10 h' + (x1 - x0) + ' v-10');
     braceT.setAttribute('x', (x0 + x1) / 2);
     braceT.textContent = L > 1 ? 'requests wait here: these look busy in the trace' : 'requests wait here';
     cz.setAttribute('d', 'M' + X[L] + ' 176 v10 h170 v-10'); czT.setAttribute('x', X[L] + 85);
   }
-  var fly = [];
+  function put(t, tx, ty, to, a, cls) {
+    t.x += (tx - t.x) * a; t.y += (ty - t.y) * a; t.o += (to - t.o) * a;
+    t.e.setAttribute('cx', t.x.toFixed(1)); t.e.setAttribute('cy', t.y.toFixed(1)); t.e.style.opacity = t.o.toFixed(2); t.e.setAttribute('class', cls);
+  }
   function step(ts) {
-    if (!running) return;
     var dt = Math.min(0.1, (ts - last) / 1000 || 0); last = ts;
-    // Stage k takes one request from its own waiting room and hands it to the next room.
+    // Stage k takes the request at the front of its room and hands it to the next room.
     // It can only do so when the next room has space, so a slow stage fills every room before it.
     for (var k = 3; k >= 0; k--) {
-      credit[k] += (k === 0 ? ST[0].r : rate(k)) * dt;
+      credit[k] += rate(k) * dt;
       while (credit[k] >= 1) {
-        var has = k === 0 || q[k] > 0, space = k === 3 || q[k + 1] < CAP;
-        if (!has || !space) { credit[k] = 1; break; }
-        credit[k] -= 1; if (k > 0) q[k]--; if (k < 3) q[k + 1]++;
-        fly.push({ e: el('circle', { cy: 127, r: 5, class: 'sv' }), x0: X[k] + 176, x1: k < 3 ? X[k] + 236 : 998, t0: ts });
+        if (!count(k) || (k < 3 && count(k + 1) >= CAP)) { credit[k] = 1; break; }
+        credit[k] -= 1;
+        var t = leave(k); if (k < 3) seat(k + 1, t); else gone.push(t);
       }
     }
-    q[0] = CAP;                                            // the compute units always have more work
-    fly = fly.filter(function (f) {                        // a dot crosses an arrow each time a request is handed over
-      var u = (ts - f.t0) / 280; if (u >= 1) { svg.removeChild(f.e); return false; }
-      f.e.setAttribute('cx', f.x0 + (f.x1 - f.x0) * u); return true;
+    while (count(0) < CAP) mk(0, 0);                // the compute units always have more work
+    var a = Math.min(1, dt * 14), L = limit();
+    rooms.forEach(function (r, k) { r.forEach(function (t, i) { if (!t) return; var p = slot(k, i); put(t, p[0], p[1], 1, a, k === L ? 'sv' : 'rq'); }); });
+    gone = gone.filter(function (t) {                      // a finished request leaves to the right and fades
+      put(t, X[3] + 195, 80, 0, a, 'rq'); if (t.o < 0.06) { svg.removeChild(t.e); return false; } return true;
     });
-    draw(); requestAnimationFrame(step);
+    frame(); requestAnimationFrame(step);
   }
   var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function choose(k) {
@@ -508,15 +515,15 @@ svg.chain .sm { font-size: 11px; fill: var(--signal); }
     else if (pct <= -20) { v.textContent = Math.round(pct) + '%: bottleneck'; say.textContent = 'The run gets much shorter. This component was the limit. Now another one is.'; }
     else { v.textContent = '0%: not a bottleneck'; say.textContent = 'Nothing changes. This component looked busy, but its requests were waiting for a later one.'; }
     document.getElementById('toy-limit').textContent = ST[L].n;
-    if (still) { steady(); draw(); }
+    if (still) { reset(); var Ls = limit(); rooms.forEach(function (r, kk) { r.forEach(function (t) { if (t) t.e.setAttribute('class', kk === Ls ? 'sv' : 'rq'); }); }); frame(); }
   }
   var pick = document.getElementById('toy-pick');
   [[-1, 'As given'], [1, 'L1 TLB ideal'], [2, 'L2 TLB ideal'], [3, 'Page table walkers ideal']].forEach(function (o) {
     var b = document.createElement('button'); b.type = 'button'; b.className = 'knob'; b.dataset.k = o[0]; b.id = 'toy-k' + (o[0] + 1); b.textContent = o[1];
     b.addEventListener('click', function () { choose(o[0]); }); pick.appendChild(b);
   });
-  steady(); choose(-1); draw();
-  if (!still) { running = true; requestAnimationFrame(function (t) { last = t; requestAnimationFrame(step); }); }
+  reset(); choose(-1); frame();
+  if (!still) requestAnimationFrame(function (t) { last = t; requestAnimationFrame(step); });
 })();
 
 // ---- system map: host, four GPUs, the components an answer can name
