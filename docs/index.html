@@ -169,8 +169,11 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 10px 28px; justify-content: 
 .windows .track b:hover, .windows .track b:focus, .windows .track b.on { background: var(--signal); outline: none; }
 .toy h3, .sysmap h3 { margin-bottom: 4px; }
 .toy .sub, .sysmap .sub { font-size: 0.92rem; color: var(--muted); max-width: 70ch; }
-.toy .pick { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 6px; }
-.toy .pick .knob { padding: 7px 11px; }
+.toy .pick, .sysmap .pick { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 6px; }
+.toy .pick .knob, .sysmap .pick .knob { padding: 7px 11px; }
+.sysmap .pick { margin: 6px 0 14px; }
+.sysstatus { font-family: var(--mono); font-size: 0.78rem; color: var(--muted); margin: 2px 0 6px; }
+.sysstatus .pill { margin: 0 8px 0 0; }
 .toy .read { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 8px; padding-top: 14px; border-top: 1px dashed var(--rule); }
 .toy .read .big { font-family: var(--mono); font-size: 1.5rem; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .toy .read p { font-size: 0.84rem; color: var(--muted); }
@@ -321,9 +324,11 @@ svg.chain .sm { font-size: 11px; fill: var(--signal); }
       <p>Each task takes the system of a published architecture paper and runs one workload on it. The agent works alone, with read-only tools. It cannot rerun the simulator.</p>
     </div>
     <figure class="sysmap" id="sysmap" style="margin-bottom:22px">
-      <div class="eyebrow">Explore · the kind of system in a task</div>
-      <h3>Four GPUs that share one address space</h3>
-      <p class="sub">Select a component to see what it does and which of its parts an answer can name. Three more GPUs have the same parts as GPU 1.</p>
+      <div class="eyebrow">Explore · the kinds of system</div>
+      <div class="pick" role="group" aria-label="Kind of system" id="sys-tabs"></div>
+      <h3 id="sys-title">Four GPUs that share one address space</h3>
+      <p class="sysstatus" id="sys-status"></p>
+      <p class="sub" id="sys-sub"></p>
       <div class="sysgrid">
         <div class="scrollx"><svg class="sys" id="sys-svg" viewBox="0 0 770 470" role="group" aria-label="Block diagram of a host with an IOMMU and four GPUs connected by an inter-GPU link. GPU 1 shows its command processor, compute units, L1 and L2 TLBs, L1 and L2 caches, memory and remote memory engine."></svg></div>
         <div class="sysinfo" aria-live="polite">
@@ -526,62 +531,175 @@ svg.chain .sm { font-size: 11px; fill: var(--signal); }
   if (!still) requestAnimationFrame(function (t) { last = t; requestAnimationFrame(step); });
 })();
 
-// ---- system map: host, four GPUs, the components an answer can name
+// ---- system maps: one clickable block diagram per kind of system. Only the first is in the first release.
 (function () {
   var svg = document.getElementById('sys-svg'); if (!svg) return;
   var NS = 'http://www.w3.org/2000/svg';
   function el(n, a, txt, parent) { var e = document.createElementNS(NS, n); for (var k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; (parent || svg).appendChild(e); return e; }
-  var C = {
-    cpu:  { x: 25, y: 60, w: 120, h: 46, n: 'CPU and driver', kind: 'Host', role: 'Runs the program, copies data to the GPUs and tells each GPU which kernel to launch.', parts: [], relax: 'Not one of the components an answer ranks.' },
-    iommu:{ x: 25, y: 312, w: 120, h: 56, n: 'IOMMU', s: 'page table walkers', kind: 'Host · address translation', role: 'When both TLB levels miss, a page table walker looks the address up in the page table. A fixed number of walkers serve all four GPUs.', parts: ['walkers', 'latency'], relax: 'Relaxed by giving it many more walkers, or by making a walk take no time.' },
-    cp:   { x: 205, y: 60, w: 112, h: 46, n: 'Command proc.', kind: 'GPU', role: 'Receives a kernel from the driver, hands its work to the compute units and reports when the kernel is done.', parts: ['overhead'], relax: 'Relaxed by removing the time it spends per kernel launch.' },
-    cu:   { x: 335, y: 60, w: 220, h: 46, n: 'Compute units', kind: 'GPU', role: 'Execute the kernel. Every memory access they make needs an address translation first, then data from the cache hierarchy.', parts: [], relax: 'Not one of the components an answer ranks. They are where the waiting shows up.' },
-    l1t:  { x: 205, y: 140, w: 112, h: 46, n: 'L1 TLB', s: 'per compute unit', kind: 'GPU · address translation', role: 'A small table of recent address translations, one per compute unit. A miss goes to the L2 TLB.', parts: ['capacity', 'miss buffer (MSHR)'], relax: 'Relaxed by making the table large enough to hold every page the workload touches.' },
-    l2t:  { x: 205, y: 220, w: 112, h: 46, n: 'L2 TLB', s: 'shared', kind: 'GPU · address translation', role: 'A larger translation table shared by all compute units of the GPU. A miss goes to the page table walkers.', parts: ['capacity', 'miss buffer (MSHR)'], relax: 'Relaxed by making the table large, or by letting it track more misses at once.' },
-    l1c:  { x: 335, y: 140, w: 112, h: 46, n: 'L1 cache', s: 'per compute unit', kind: 'GPU · data', role: 'Holds recently used data close to a compute unit. A miss goes to the L2 cache.', parts: ['miss buffer (MSHR)', 'throughput'], relax: 'Relaxed by letting it track more misses at once, or serve more requests per cycle.' },
-    l2c:  { x: 335, y: 220, w: 112, h: 46, n: 'L2 cache', s: 'shared', kind: 'GPU · data', role: 'Shared by the compute units of one GPU. A miss goes to this GPU’s memory, or to another GPU if the page lives there.', parts: ['miss buffer (MSHR)', 'throughput'], relax: 'Relaxed by letting it track more misses at once, or serve more requests per cycle.' },
-    dram: { x: 465, y: 220, w: 90, h: 46, n: 'Memory', s: 'DRAM', kind: 'GPU · data', role: 'The GPU’s own memory. It answers after a fixed delay.', parts: ['latency'], relax: 'Relaxed by removing the delay.' },
-    rdma: { x: 335, y: 312, w: 112, h: 56, n: 'Remote memory', s: 'RDMA engine', kind: 'GPU · communication', role: 'Sends a request to another GPU when the page lives there, and holds requests that are on their way.', parts: ['buffer'], relax: 'Relaxed by giving it room for many more requests in flight.' },
-    link: { x: 335, y: 420, w: 420, h: 34, n: 'Inter-GPU link', kind: 'Communication', role: 'Carries data between the GPUs. Every remote access and every page migration crosses it.', parts: ['bandwidth', 'latency'], relax: 'Relaxed by raising the bandwidth far above what the run uses, or removing the delay per message.' }
-  };
-  el('rect', { x: 10, y: 20, width: 150, height: 365, rx: 8, class: 'blk' }); el('text', { x: 22, y: 42, class: 'blkt' }, 'HOST');
-  el('rect', { x: 190, y: 20, width: 380, height: 365, rx: 8, class: 'blk' }); el('text', { x: 202, y: 42, class: 'blkt' }, 'GPU 1');
-  // wires: [path, the two components it joins]
-  var W = [
-    ['M145 83 H205', 'cpu', 'cp'], ['M317 83 H335', 'cp', 'cu'],
-    ['M380 106 V123 H261 V140', 'cu', 'l1t'], ['M391 106 V140', 'cu', 'l1c'],
-    ['M261 186 V220', 'l1t', 'l2t'], ['M261 266 V340 H145', 'l2t', 'iommu'],
-    ['M391 186 V220', 'l1c', 'l2c'], ['M447 243 H465', 'l2c', 'dram'], ['M391 266 V312', 'l2c', 'rdma'],
-    ['M391 368 V420', 'rdma', 'link']
-  ].map(function (w) { return { p: el('path', { d: w[0], class: 'w' }), a: w[1], b: w[2] }; });
-  [2, 3, 4].forEach(function (g, i) {
-    var y = 60 + i * 95; el('rect', { x: 600, y: y, width: 125, height: 70, rx: 6, class: 'blk' });
-    el('text', { x: 662, y: y + 40, 'text-anchor': 'middle', class: 'blkt' }, 'GPU ' + g);
-    el('path', { d: 'M725 ' + (y + 35) + ' H742 V420', class: 'w' });
-  });
-  var G = {};
-  Object.keys(C).forEach(function (id) {
-    var c = C[id], g = el('g', { class: 'c' + (c.parts.length ? '' : ' plain'), tabindex: 0, role: 'button', 'aria-label': c.n });
-    el('rect', { x: c.x, y: c.y, width: c.w, height: c.h, rx: 5 }, null, g);
-    el('text', { x: c.x + c.w / 2, y: c.y + (c.s ? c.h / 2 - 2 : c.h / 2 + 5), 'text-anchor': 'middle' }, c.n, g);
-    if (c.s) el('text', { x: c.x + c.w / 2, y: c.y + c.h / 2 + 13, 'text-anchor': 'middle', class: 's2' }, c.s, g);
-    g.addEventListener('click', function () { show(id); });
-    g.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(id); } });
-    G[id] = g;
-  });
-  function show(id) {
-    var c = C[id];
-    Object.keys(G).forEach(function (k) { G[k].setAttribute('class', 'c' + (C[k].parts.length ? '' : ' plain') + (k === id ? ' on' : '')); });
-    W.forEach(function (w) { w.p.setAttribute('class', 'w' + (w.a === id || w.b === id ? ' hot' : '')); });
-    document.getElementById('sys-kind').textContent = c.kind;
-    document.getElementById('sys-name').textContent = c.n + (c.s && id !== 'iommu' ? '' : '');
-    document.getElementById('sys-role').textContent = c.role;
-    document.getElementById('sys-pk').textContent = c.parts.length ? 'Parts an answer can name' : '';
-    var p = document.getElementById('sys-parts'); p.textContent = '';
-    c.parts.forEach(function (t) { var s = document.createElement('span'); s.textContent = t; p.appendChild(s); });
-    document.getElementById('sys-relax').textContent = c.relax;
+  function c(x, y, w, h, n, s, kind, role, parts, relax) { return { x: x, y: y, w: w, h: h, n: n, s: s, kind: kind, role: role, parts: parts, relax: relax }; }
+  var NOT = 'Not one of the components an answer ranks.';
+  var ARCH = [
+    { id: 'mgpu', tab: 'Multi-GPU system', status: 'first release', sims: 'MGPUSim', first: 'iommu',
+      title: 'Four GPUs that share one address space',
+      sub: 'Three more GPUs have the same parts as GPU 1. All four share the page table walkers and the link.',
+      blocks: [[10, 20, 150, 365, 'HOST'], [190, 20, 380, 365, 'GPU 1'], [600, 60, 125, 70, 'GPU 2', 1], [600, 155, 125, 70, 'GPU 3', 1], [600, 250, 125, 70, 'GPU 4', 1]],
+      deco: ['M725 95 H742 V420', 'M725 190 H742 V420', 'M725 285 H742 V420'],
+      C: {
+        cpu: c(25, 60, 120, 46, 'CPU and driver', '', 'Host', 'Runs the program, copies data to the GPUs and tells each GPU which kernel to launch.', [], NOT),
+        iommu: c(25, 312, 120, 56, 'IOMMU', 'page table walkers', 'Host · address translation', 'When both TLB levels miss, a page table walker looks the address up in the page table. A fixed number of walkers serve all four GPUs.', ['walkers', 'latency'], 'Relaxed by giving it many more walkers, or by making a walk take no time.'),
+        cp: c(205, 60, 112, 46, 'Command proc.', '', 'GPU', 'Receives a kernel from the driver, hands its work to the compute units and reports when the kernel is done.', ['overhead'], 'Relaxed by removing the time it spends per kernel launch.'),
+        cu: c(335, 60, 220, 46, 'Compute units', '', 'GPU', 'Execute the kernel. Every memory access they make needs an address translation first, then data from the cache hierarchy.', [], NOT + ' They are where the waiting shows up.'),
+        l1t: c(205, 140, 112, 46, 'L1 TLB', 'per compute unit', 'GPU · address translation', 'A small table of recent address translations, one per compute unit. A miss goes to the L2 TLB.', ['capacity', 'miss buffer (MSHR)'], 'Relaxed by making the table large enough to hold every page the workload touches.'),
+        l2t: c(205, 220, 112, 46, 'L2 TLB', 'shared', 'GPU · address translation', 'A larger translation table shared by all compute units of the GPU. A miss goes to the page table walkers.', ['capacity', 'miss buffer (MSHR)'], 'Relaxed by making the table large, or by letting it track more misses at once.'),
+        l1c: c(335, 140, 112, 46, 'L1 cache', 'per compute unit', 'GPU · data', 'Holds recently used data close to a compute unit. A miss goes to the L2 cache.', ['miss buffer (MSHR)', 'throughput'], 'Relaxed by letting it track more misses at once, or serve more requests per cycle.'),
+        l2c: c(335, 220, 112, 46, 'L2 cache', 'shared', 'GPU · data', 'Shared by the compute units of one GPU. A miss goes to this GPU’s memory, or to another GPU if the page lives there.', ['miss buffer (MSHR)', 'throughput'], 'Relaxed by letting it track more misses at once, or serve more requests per cycle.'),
+        dram: c(465, 220, 90, 46, 'Memory', 'DRAM', 'GPU · data', 'The GPU’s own memory. It answers after a fixed delay.', ['latency'], 'Relaxed by removing the delay.'),
+        rdma: c(335, 312, 112, 56, 'Remote memory', 'RDMA engine', 'GPU · communication', 'Sends a request to another GPU when the page lives there, and holds requests that are on their way.', ['buffer'], 'Relaxed by giving it room for many more requests in flight.'),
+        link: c(335, 420, 420, 34, 'Inter-GPU link', '', 'Communication', 'Carries data between the GPUs. Every remote access and every page migration crosses it.', ['bandwidth', 'latency'], 'Relaxed by raising the bandwidth far above what the run uses, or removing the delay per message.')
+      },
+      W: [['M145 83 H205', 'cpu', 'cp'], ['M317 83 H335', 'cp', 'cu'], ['M380 106 V123 H261 V140', 'cu', 'l1t'], ['M391 106 V140', 'cu', 'l1c'], ['M261 186 V220', 'l1t', 'l2t'], ['M261 266 V340 H145', 'l2t', 'iommu'], ['M391 186 V220', 'l1c', 'l2c'], ['M447 243 H465', 'l2c', 'dram'], ['M391 266 V312', 'l2c', 'rdma'], ['M391 368 V420', 'rdma', 'link']] },
+
+    { id: 'cpu', tab: 'CPU core', status: 'in preparation', sims: 'gem5, ChampSim', first: 'ftq',
+      title: 'An out-of-order CPU core and its caches',
+      sub: 'Instructions enter on the left, execute in the middle and reach memory on the right.',
+      blocks: [[10, 20, 240, 365, 'FRONT END'], [270, 20, 240, 365, 'BACK END'], [530, 20, 230, 365, 'MEMORY']],
+      C: {
+        bp: c(25, 60, 210, 46, 'Branch predictor', '', 'Front end', 'Guesses the direction and target of each branch so that fetch can run ahead. A wrong guess throws away the work done after it.', ['accuracy', 'table size'], 'Relaxed by making every prediction correct.'),
+        ftq: c(25, 140, 210, 46, 'Fetch target queue', '', 'Front end', 'Holds the addresses the predictor says will be fetched next. A deeper queue lets instruction prefetching run further ahead.', ['depth'], 'Relaxed by making the queue much deeper.'),
+        l1i: c(25, 220, 210, 46, 'L1 instruction cache', '', 'Front end', 'Holds the instructions to fetch. A miss stalls the whole front end until the instructions arrive.', ['size', 'latency', 'prefetcher'], 'Relaxed by making every fetch a hit.'),
+        dec: c(25, 312, 210, 56, 'Decode and rename', '', 'Front end', 'Turns fetched instructions into operations and gives each result a register. Its width limits how many enter per cycle.', ['width'], 'Relaxed by widening it.'),
+        rob: c(285, 60, 210, 46, 'Reorder buffer', '', 'Back end', 'Keeps every operation in flight in program order. When it is full, no new operation can enter.', ['entries'], 'Relaxed by making it much larger.'),
+        iq: c(285, 140, 210, 46, 'Issue queue', '', 'Back end', 'Holds operations that wait for their inputs. It picks the ones that are ready.', ['entries', 'issue width'], 'Relaxed by making it larger and wider.'),
+        ex: c(285, 220, 210, 46, 'Execution units', '', 'Back end', 'Do the arithmetic. The number of units of each kind limits how many operations run at once.', ['units per type'], 'Relaxed by adding units.'),
+        lsq: c(285, 312, 210, 56, 'Load and store queues', '', 'Back end', 'Track memory reads and writes in flight and send them to the data cache.', ['entries'], 'Relaxed by making them much larger.'),
+        l1d: c(545, 60, 115, 46, 'L1-D cache', '', 'Memory', 'Holds recently used data next to the core. A miss goes to the L2 cache.', ['size', 'latency'], 'Relaxed by making every access a hit, or a hit take no time.'),
+        l2: c(545, 140, 115, 46, 'L2 cache', '', 'Memory', 'The second level. A miss goes to the L3 cache.', ['size', 'latency'], 'Relaxed by making it much larger or faster.'),
+        l3: c(545, 220, 115, 46, 'L3 cache', '', 'Memory', 'The last level before memory. A miss here costs the most.', ['size', 'latency'], 'Relaxed by making it much larger or faster.'),
+        pf: c(675, 140, 78, 46, 'Prefetcher', '', 'Memory', 'Watches the accesses and fetches data before the core asks for it.', ['coverage', 'accuracy'], 'Relaxed by replacing it with one that always fetches the right data in time.'),
+        dram: c(285, 420, 460, 34, 'Memory (DRAM)', '', 'Memory', 'Main memory. It is the slowest part of every access that misses all caches.', ['latency', 'bandwidth'], 'Relaxed by removing the delay.')
+      },
+      W: [['M130 106 V140', 'bp', 'ftq'], ['M130 186 V220', 'ftq', 'l1i'], ['M130 266 V312', 'l1i', 'dec'], ['M235 340 H260 V83 H285', 'dec', 'rob'], ['M390 106 V140', 'rob', 'iq'], ['M390 186 V220', 'iq', 'ex'], ['M390 266 V312', 'ex', 'lsq'], ['M495 340 H520 V83 H545', 'lsq', 'l1d'], ['M602 106 V140', 'l1d', 'l2'], ['M602 186 V220', 'l2', 'l3'], ['M675 163 H660', 'pf', 'l2'], ['M602 266 V420', 'l3', 'dram']] },
+
+    { id: 'vm', tab: 'Address translation', status: 'in preparation', sims: 'Sniper, gem5', first: 'ptw',
+      title: 'Address translation in a CPU',
+      sub: 'Every memory access first needs a translation. A translation that misses everywhere becomes several memory accesses of its own.',
+      blocks: [[10, 20, 150, 365, 'CORE'], [190, 20, 270, 365, 'TRANSLATION'], [490, 20, 270, 365, 'CACHES']],
+      C: {
+        core: c(25, 60, 120, 46, 'Core', '', 'Core', 'Runs the program and issues memory accesses with virtual addresses.', [], NOT),
+        l1t: c(205, 60, 240, 46, 'L1 TLBs', 'instruction and data', 'Translation', 'Small tables of recent translations, checked on every access. A miss goes to the L2 TLB.', ['entries'], 'Relaxed by making them hold every page the program touches.'),
+        l2t: c(205, 140, 240, 46, 'L2 TLB', '', 'Translation', 'A larger, slower table. A miss here starts a page table walk.', ['entries', 'latency'], 'Relaxed by making it much larger.'),
+        pwc: c(205, 220, 240, 46, 'Page walk caches', '', 'Translation', 'Remember the upper levels of the page table so that a walk can skip them.', ['entries'], 'Relaxed by making every upper level a hit.'),
+        ptw: c(205, 312, 240, 56, 'Page table walker', '', 'Translation', 'Reads the page table level by level. Each level is a memory access that goes through the caches.', ['walks at once', 'latency'], 'Relaxed by making a walk take no time.'),
+        l1d: c(505, 60, 240, 46, 'L1-D cache', '', 'Caches', 'Serves the program’s data and the walker’s page table reads. A miss goes to the L2 cache.', ['size', 'latency'], 'Relaxed by making it larger or faster.'),
+        l2: c(505, 140, 240, 46, 'L2 cache', '', 'Caches', 'The second level. Data and page table entries compete for its space.', ['size', 'latency'], 'Relaxed by making it larger or faster.'),
+        l3: c(505, 220, 240, 46, 'L3 cache', '', 'Caches', 'The last level before memory.', ['size', 'latency'], 'Relaxed by making it larger or faster.'),
+        dram: c(205, 420, 540, 34, 'Memory (DRAM)', '', 'Memory', 'Holds the data and the page table itself.', ['latency'], 'Relaxed by removing the delay.')
+      },
+      W: [['M145 83 H205', 'core', 'l1t'], ['M325 106 V140', 'l1t', 'l2t'], ['M325 186 V220', 'l2t', 'pwc'], ['M325 266 V312', 'pwc', 'ptw'], ['M445 340 H475 V83 H505', 'ptw', 'l1d'], ['M625 106 V140', 'l1d', 'l2'], ['M625 186 V220', 'l2', 'l3'], ['M625 266 V420', 'l3', 'dram']] },
+
+    { id: 'uvm', tab: 'GPU with unified memory', status: 'in preparation', sims: 'Accel-Sim, GPGPU-Sim', first: 'drv',
+      title: 'One GPU that pages its data in from the host',
+      sub: 'Data starts in host memory. The first access to a page from the GPU faults, and the page crosses the link.',
+      blocks: [[10, 20, 150, 365, 'HOST'], [190, 20, 380, 365, 'GPU']],
+      C: {
+        drv: c(25, 60, 120, 46, 'Memory driver', 'page faults', 'Host', 'Handles a fault from the GPU: picks pages to move, evicts others when GPU memory is full, and starts the transfer.', ['fault latency', 'prefetch policy', 'eviction policy'], 'Relaxed by making fault handling take no time.'),
+        hmem: c(25, 312, 120, 56, 'Host memory', '', 'Host', 'Where the data lives before the GPU touches it.', [], NOT),
+        sm: c(205, 60, 350, 46, 'GPU cores', '', 'GPU', 'Run the kernel’s threads. A thread that touches a page not yet on the GPU waits for the fault to finish.', ['cores', 'pipeline width'], 'Relaxed by adding cores or widening the pipeline.'),
+        tlb: c(205, 140, 112, 46, 'TLB', '', 'GPU · address translation', 'Recent translations. A miss goes to the page walker.', ['entries'], 'Relaxed by making it much larger.'),
+        ptw: c(205, 220, 112, 46, 'Page walker', '', 'GPU · address translation', 'Looks the address up. If the page is not on the GPU, it raises a fault to the host.', ['walkers', 'latency'], 'Relaxed by making a walk take no time.'),
+        l1: c(335, 140, 112, 46, 'L1 caches', '', 'GPU · data', 'Hold recently used data next to each core.', ['size', 'latency'], 'Relaxed by making them larger or faster.'),
+        l2: c(335, 220, 112, 46, 'L2 cache', '', 'GPU · data', 'Shared by all cores. A miss goes to GPU memory.', ['size', 'latency'], 'Relaxed by making it larger or faster.'),
+        gmem: c(465, 220, 90, 46, 'GPU memory', '', 'GPU · data', 'Holds the pages that have been moved in. When it is full, pages must be evicted before new ones arrive.', ['size', 'latency'], 'Relaxed by making it large enough for the whole workload.'),
+        pcie: c(25, 420, 530, 34, 'Host link (PCIe)', '', 'Communication', 'Carries pages between host memory and GPU memory.', ['bandwidth', 'latency'], 'Relaxed by raising the bandwidth far above what the run uses.')
+      },
+      W: [['M261 106 V140', 'sm', 'tlb'], ['M391 106 V140', 'sm', 'l1'], ['M261 186 V220', 'tlb', 'ptw'], ['M391 186 V220', 'l1', 'l2'], ['M447 243 H465', 'l2', 'gmem'], ['M205 243 H175 V83 H145', 'ptw', 'drv'], ['M85 106 V312', 'drv', 'hmem'], ['M85 368 V420', 'hmem', 'pcie'], ['M510 266 V420', 'gmem', 'pcie']] },
+
+    { id: 'rt', tab: 'Ray-tracing GPU', status: 'in preparation', sims: 'Vulkan-Sim', first: 'rt',
+      title: 'A GPU with a ray-tracing unit',
+      sub: 'Shaders start rays. The ray-tracing unit walks a tree of boxes to find what each ray hits, and each step reads memory.',
+      blocks: [[190, 20, 380, 365, 'GPU'], [10, 20, 150, 365, 'SCENE']],
+      C: {
+        scene: c(25, 60, 120, 46, 'Scene', 'tree of boxes', 'Input', 'The geometry, stored as a tree. Deeper trees and scattered rays mean more memory reads per ray.', [], NOT),
+        sm: c(205, 60, 350, 46, 'Shader cores', '', 'GPU', 'Run the shaders that start rays and colour the hits. A core waits while its rays are traced.', ['cores'], 'Relaxed by adding cores.'),
+        rt: c(205, 140, 112, 46, 'RT unit', 'tree traversal', 'GPU · ray tracing', 'Walks the tree for each ray. It can trace only a limited number of rays at once.', ['rays in flight', 'latency per step'], 'Relaxed by letting it trace many more rays at once.'),
+        rtc: c(205, 220, 112, 46, 'RT cache', '', 'GPU · ray tracing', 'Holds the tree nodes the traversal read recently.', ['size'], 'Relaxed by making every node read a hit.'),
+        l1: c(335, 140, 112, 46, 'L1 caches', '', 'GPU · data', 'Hold the data of the shaders next to each core.', ['size', 'latency'], 'Relaxed by making them larger or faster.'),
+        l2: c(335, 220, 112, 46, 'L2 cache', '', 'GPU · data', 'Shared by the cores and the ray-tracing unit.', ['size', 'latency'], 'Relaxed by making it larger or faster.'),
+        mem: c(205, 312, 350, 56, 'Memory (DRAM)', '', 'GPU · data', 'Holds the scene tree and the frame data.', ['latency', 'bandwidth'], 'Relaxed by making every memory access take no time.')
+      },
+      W: [['M145 83 H205', 'scene', 'sm'], ['M261 106 V140', 'sm', 'rt'], ['M391 106 V140', 'sm', 'l1'], ['M261 186 V220', 'rt', 'rtc'], ['M391 186 V220', 'l1', 'l2'], ['M317 243 H335', 'rtc', 'l2'], ['M391 266 V312', 'l2', 'mem']] },
+
+    { id: 'noc', tab: 'Network on chip', status: 'in preparation', sims: 'gem5 Garnet', first: 'vc',
+      title: 'A mesh of routers between the cores of one chip',
+      sub: 'Left: the mesh. Right: the inside of one router. A packet waits in a buffer until the next router has room.',
+      blocks: [[10, 20, 250, 365, 'MESH'], [290, 20, 470, 365, 'ONE ROUTER']],
+      mesh: [45, 70, 3, 80],
+      C: {
+        src: c(25, 312, 220, 56, 'Cores', 'traffic sources', 'Mesh', 'Each core sends packets to other cores. The pattern and the rate of the traffic decide where the mesh fills up.', ['injection rate'], NOT + ' It sets the load.'),
+        vc: c(305, 60, 200, 46, 'Input buffers', 'virtual channels', 'Router', 'Hold arriving packets. More channels let packets pass one that is blocked.', ['virtual channels', 'buffer depth'], 'Relaxed by adding channels or making the buffers deeper.'),
+        rc: c(305, 140, 200, 46, 'Route computation', '', 'Router', 'Chooses the output port for each packet. The routing rule decides which paths are allowed.', ['routing rule', 'latency'], 'Relaxed by allowing every shortest path.'),
+        sa: c(305, 220, 200, 46, 'Switch allocator', '', 'Router', 'Decides which waiting packet may cross the router in this cycle.', ['latency'], 'Relaxed by removing its delay.'),
+        dl: c(545, 60, 200, 46, 'Deadlock handling', '', 'Router', 'Packets can block each other in a circle. The router must prevent this or break it, and both cost throughput.', ['scheme', 'period'], 'Relaxed by a scheme that never restricts or delays a packet.'),
+        xb: c(545, 220, 200, 46, 'Crossbar', '', 'Router', 'Connects an input to an output for one cycle.', ['latency'], 'Relaxed by removing its delay.'),
+        link: c(305, 420, 440, 34, 'Links', '', 'Mesh', 'The wires between neighbouring routers.', ['latency', 'width'], 'Relaxed by removing the delay or widening the link.')
+      },
+      W: [['M245 340 H275 V83 H305', 'src', 'vc'], ['M405 106 V140', 'vc', 'rc'], ['M405 186 V220', 'rc', 'sa'], ['M505 243 H545', 'sa', 'xb'], ['M505 83 H545', 'vc', 'dl'], ['M645 266 V420', 'xb', 'link']] }
+  ];
+  var G, WIRES, cur;
+  function draw(a) {
+    cur = a; G = {}; WIRES = [];
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    a.blocks.forEach(function (b) {
+      el('rect', { x: b[0], y: b[1], width: b[2], height: b[3], rx: 8, class: 'blk' });
+      if (b[5]) el('text', { x: b[0] + b[2] / 2, y: b[1] + b[3] / 2 + 5, 'text-anchor': 'middle', class: 'blkt' }, b[4]);
+      else el('text', { x: b[0] + 12, y: b[1] + 22, class: 'blkt' }, b[4]);
+    });
+    (a.deco || []).forEach(function (d) { el('path', { d: d, class: 'w' }); });
+    if (a.mesh) {                                            // a small grid of routers, for orientation only
+      var m = a.mesh, i, j;
+      for (i = 0; i < m[2]; i++) for (j = 0; j < m[2]; j++) {
+        if (i < m[2] - 1) el('path', { d: 'M' + (m[0] + i * m[3] + 26) + ' ' + (m[1] + j * m[3] + 13) + ' h' + (m[3] - 26), class: 'w' });
+        if (j < m[2] - 1) el('path', { d: 'M' + (m[0] + i * m[3] + 13) + ' ' + (m[1] + j * m[3] + 26) + ' v' + (m[3] - 26), class: 'w' });
+      }
+      for (i = 0; i < m[2]; i++) for (j = 0; j < m[2]; j++) el('rect', { x: m[0] + i * m[3], y: m[1] + j * m[3], width: 26, height: 26, rx: 4, class: 'blk', style: 'stroke-dasharray:none' });
+    }
+    a.W.forEach(function (w) { WIRES.push({ p: el('path', { d: w[0], class: 'w' }), a: w[1], b: w[2] }); });
+    Object.keys(a.C).forEach(function (id) {
+      var k = a.C[id], g = el('g', { class: 'c' + (k.parts.length ? '' : ' plain'), tabindex: 0, role: 'button', 'aria-label': k.n });
+      el('rect', { x: k.x, y: k.y, width: k.w, height: k.h, rx: 5 }, null, g);
+      el('text', { x: k.x + k.w / 2, y: k.y + (k.s ? k.h / 2 - 2 : k.h / 2 + 5), 'text-anchor': 'middle' }, k.n, g);
+      if (k.s) el('text', { x: k.x + k.w / 2, y: k.y + k.h / 2 + 13, 'text-anchor': 'middle', class: 's2' }, k.s, g);
+      g.addEventListener('click', function () { show(id); });
+      g.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(id); } });
+      G[id] = g;
+    });
+    svg.setAttribute('aria-label', 'Block diagram: ' + a.title + '. Components: ' + Object.keys(a.C).map(function (k) { return a.C[k].n; }).join(', ') + '.');
+    document.getElementById('sys-title').textContent = a.title;
+    document.getElementById('sys-sub').textContent = 'Select a component to see what it does and which of its parts an answer can name. ' + a.sub;
+    var st = document.getElementById('sys-status'); st.textContent = '';
+    var p = document.createElement('span'); p.className = 'pill' + (a.status === 'first release' ? ' b' : ''); p.textContent = a.status; st.appendChild(p);
+    st.appendChild(document.createTextNode(' Simulator: ' + a.sims));
+    Array.prototype.forEach.call(document.querySelectorAll('#sys-tabs .knob'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.a === a.id)); });
+    show(a.first);
   }
-  show('iommu');
+  function show(id) {
+    var k = cur.C[id];
+    Object.keys(G).forEach(function (x) { G[x].setAttribute('class', 'c' + (cur.C[x].parts.length ? '' : ' plain') + (x === id ? ' on' : '')); });
+    WIRES.forEach(function (w) { w.p.setAttribute('class', 'w' + (w.a === id || w.b === id ? ' hot' : '')); });
+    document.getElementById('sys-kind').textContent = k.kind;
+    document.getElementById('sys-name').textContent = k.n;
+    document.getElementById('sys-role').textContent = k.role;
+    document.getElementById('sys-pk').textContent = k.parts.length ? 'Parts an answer can name' : '';
+    var p = document.getElementById('sys-parts'); p.textContent = '';
+    k.parts.forEach(function (t) { var s = document.createElement('span'); s.textContent = t; p.appendChild(s); });
+    document.getElementById('sys-relax').textContent = k.relax;
+  }
+  var tabs = document.getElementById('sys-tabs');
+  ARCH.forEach(function (a) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'knob'; b.dataset.a = a.id; b.id = 'sys-t-' + a.id; b.textContent = a.tab;
+    b.addEventListener('click', function () { draw(a); }); tabs.appendChild(b);
+  });
+  draw(ARCH[0]);
 })();
 </script>
 </body>
